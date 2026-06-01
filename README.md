@@ -1,70 +1,133 @@
-# 🧾 Billio - Professional Invoicing Desktop App
+# 🏫 Billio - Professional School Fee Management ERP
 
-![Billio Banner](https://images.unsplash.com/photo-1626085521404-5853b0183188?q=80&w=1200&h=400&auto=format&fit=crop)
+<div align="center">
+  
+  [![GitHub release](https://img.shields.io/github/v/release/Sathvik-Nagesh/Billio?color=6366f1&style=for-the-badge)](https://github.com/Sathvik-Nagesh/Billio/releases)
+  [![Platform](https://img.shields.io/badge/Platform-Windows%20%7C%20Offline-0f172a?style=for-the-badge&logo=windows&logoColor=22d3ee)](https://github.com/Sathvik-Nagesh/Billio)
+  [![Tech Stack](https://img.shields.io/badge/Stack-React%20%7C%20Vite%20%7C%20Electron-3b82f6?style=for-the-badge&logo=react)](https://github.com/Sathvik-Nagesh/Billio)
+  [![Database](https://img.shields.io/badge/Database-SQLite%20(Local)-475569?style=for-the-badge&logo=sqlite&logoColor=0ea5e9)](https://github.com/Sathvik-Nagesh/Billio)
 
-**Billio** is an offline-first, lightning-fast multi-business invoice generator tailored specifically for Indian publication and book distribution businesses. 
+  <p align="center">
+    <strong>An ultra-fast, premium offline-first School Fee Management & Receipt ERP system tailored specifically for Indian K-12 educational institutions.</strong>
+  </p>
 
-Designed for speed and aesthetic excellence, Billio allows you to seamlessly manage multiple business profiles, auto-generate incremental invoice numbers, and instantly export beautiful, customizable A4 PDFs—completely offline.
+  ---
+</div>
 
----
+## ✨ Executive Overview
 
-## ✨ Features
+**Billio** is a high-performance desktop application designed to solve complex student fee collection, installment scheduling, automated receipting, and ID card printing for school administrations. Engineered with an offline-first paradigm using **Electron**, **React 19**, and **SQLite**, it ensures zero-latency operations, absolute data sovereignty, and elegant local backups.
 
-- **🏢 Multi-Business Support**: Switch effortlessly between different businesses (e.g., ABC Publications, XYZ Books) with independent settings, logos, and bank details.
-- **⚡ Lightning Fast & Offline**: Your data is stored locally. No internet connection required to generate invoices.
-- **🎨 6 Premium Themes**: Choose from beautifully handcrafted templates like *Minimal Modern*, *Premium Corporate*, and *Publication Focus*.
-- **🎛️ Live A4 Customizer**: Toggle watermarks, change accent colors, adjust line spacing, and switch border styles in real-time.
-- **📦 Smart Auto-Complete**: Start typing a customer's name and Billio will instantly pull their GSTIN, Phone, Address, and Email from history.
-- **🧮 Auto-Calculations**: Automatic tallying of Line Totals, Percent/Flat Discounts, Round-Offs, and automated English word translations (e.g., "Five Thousand Rupees Only").
-- **📑 Smart Pagination**: Massive item lists automatically span across multiple pages without ever awkwardly slicing a row in half.
-- **📱 WhatsApp Integration**: One-click sharing to easily send PDF receipts to your clients via WhatsApp Web.
-
----
-
-## 🚀 Getting Started
-
-The application is pre-configured and fully packaged! 
-
-### Download the Standalone Installer
-To install the app on any Windows machine:
-1. Navigate to the latest release in your GitHub repository.
-2. Download **`Billio Setup.exe`**.
-3. Run the installer, select your preferred install directory, and start generating invoices immediately!
+From modern, professional dynamic receipt builders supporting Indian banks and UPI QR codes, to a powerful panel-based student ID Card Designer, Billio is built to empower school registrars with lightning-fast POS-style workflows and automated messaging.
 
 ---
 
-## 🔄 Releasing New Updates
+## 🎨 Premium Visual Features & Customization
 
-The app is equipped with **Automatic Background Updates**. When you make changes to the app and want to deploy a new version for your father:
+```
+               ┌───────────────────────────────────────────────┐
+               │              BILLIO ERP CORE                 │
+               └───────┬───────────────────────────────┬───────┘
+                       ▼                               ▼
+       ┌──────────────────────────────┐ ┌──────────────────────────────┐
+       │     RECEIPT TEMPLATES        │ │      ID CARD DESIGNER        │
+       │  • Modern Minimal (Blue)     │ │  • Panel-Based Font Controls │
+       │  • Traditional Indian (Grid) │ │  • Variable Logo & Seal Size │
+       │  • Government-Style CBSE     │ │  • Watermark & Contrast      │
+       └──────────────────────────────┘ └──────────────────────────────┘
+```
 
-1. Increment the `"version"` number in `package.json` (e.g., from `"1.0.0"` to `"1.0.1"`).
-2. Run the build command:
-   ```bash
-   npm run build
-   ```
-3. Publish a new release using:
-   ```bash
-   npx electron-builder --win -p always
-   ```
-   *(Ensure you have set your `GH_TOKEN` environment variable).*
+### 1. High-Fidelity Receipt Engine
+Instantly toggle between beautiful, standard **A4 layouts** engineered specifically for crystal-clear physical print quality:
+*   **Modern Minimalist**: Standard clean blue theme with structured alignment, ideal for high-end modern academies.
+*   **Traditional Indian**: Highly requested double-bordered grid format with detailed word translations (e.g., *"Rupees One Lakh Twenty-Three Thousand Only"*).
+*   **CBSE-Style**: Comprehensive layout detailing affiliation keys, GSTIN credentials, and cashier-counterfoil signatures.
 
-Once uploaded, the app will automatically download the new update in the background when launched and apply it next time it starts up!
+### 2. Panel-Based ID Card Designer
+Custom design and print student ID cards en masse without switching to external design tools:
+*   **Dynamic Customization**: Live sliders adjusting logo sizes, student signature dimensions, and school seal visibility.
+*   **Visual Adjustments**: Built-in contrast modifiers, custom watermarks, and quick styling triggers.
+*   **Dynamic QR Generator**: Encodes student admission numbers directly into scannable vectors instantly.
 
 ---
 
-## 🔄 How GitHub Auto-Updates Work
+## 🚀 Key Modules & Capabilities
 
-1. Whenever you make changes (like fixing a bug or adding a feature), increment the `"version"` number in your `package.json` (e.g., from `"1.0.0"` to `"1.0.1"`).
-2. Run `npm run build` followed by `npx electron-builder --win -p always`.
-3. This will automatically compile the new version and upload it to your GitHub Repository as a **Release**.
-4. The next time your father opens the Billio app on his computer, the `electron-updater` package will detect the new release on GitHub, download it quietly in the background, and ask him to restart to apply the update!
+### ⚡ POS-Style Fee Collection
+*   **Dynamic Installments**: View, toggle, and pay individual terms within a student's structure.
+*   **Smart Concessions**: Automatically allocate student-specific scholarships and fee concessions proportionally across lines.
+*   **Universal Search (`Ctrl + K`)**: Instantly retrieve any student, receipt, report, or configuration page from anywhere using fuzzy matching (`fuse.js`).
+*   **UPI QR Generation**: Generates instant static UPI payment codes (via school parameters) embedded directly on receipts.
+
+### 📊 Real-Time Analytics & Financial Reporting
+*   **Visual Dashboards**: Track Month-on-Month collections, class-wise receivables, pending quotas, and outstanding statistics using hardware-accelerated **Chart.js** canvases.
+*   **Class-Wise Fee Structuring**: Grid matrices enabling registrars to configure custom categories per standard in seconds.
+*   **Tabular Reports**: Instantly export detailed Student Logs, Pending Dues list, and Daily Book entries to **Excel (`xlsx`)** or **PDF**.
+
+### 📱 Communications & Utility Systems
+*   **WhatsApp Reminders**: Direct links parsing personalized dues messages using placeholder tags (`{student_name}`, `{amount}`, `{due_date}`).
+*   **Smart Backups**: Automated zip exports matching manual directory selections, preventing local data loss with standard system restorations.
+*   **Automatic Updates**: Seamless background detection and installations powered by Github Releases.
 
 ---
 
-## 🛠️ Tech Stack
-- **Frontend Framework:** React 19 + Vite
-- **Styling:** Tailwind CSS V4
-- **State Management:** Zustand (Persisted locally)
-- **Icons:** Lucide React
-- **PDF Engine:** html2pdf.js + native browser printing
-- **Desktop Bundler:** Electron + Electron-Builder
+## 🛠️ Technical Architecture & Stack
+
+Billio is built on top of high-integrity, standard engineering frameworks:
+
+*   **Runtime Shell**: Electron 32 (main & preload isolation for database access).
+*   **Engine Core**: React 19 + TypeScript + Vite.
+*   **Database System**: Local SQLite 3 via fast, native bindings using `better-sqlite3`.
+*   **Styling**: Tailwind CSS V4 featuring clean, accessible CSS layouts for both light and dark systems.
+*   **State Core**: Zustand 5 store system.
+*   **Visual Math & Utilities**: `fuse.js` (fuzzy search), `qrcode` (UPI tags), `xlsx` (Excel sheets), `html2pdf.js` & `html2canvas` (PDF compilation).
+
+---
+
+## ⚙️ Development & Build Setup
+
+### Prerequisites
+Make sure your system contains standard native build dependencies for compiling `better-sqlite3` on Windows (Node-Gyp, Visual Studio C++ build tools, Python).
+
+### 1. Installation
+Clone the repository and install all required modules:
+```powershell
+npm install
+```
+
+### 2. SQLite Native Compilation
+Recompile the SQLite driver to match the Electron runtime environment:
+```powershell
+npm run rebuild
+```
+
+### 3. Running Locally
+Start the development server:
+```powershell
+npm run dev
+```
+
+---
+
+## 🔄 Releasing Application Updates
+
+The system supports silent, background updates when new releases are pushed to GitHub. Follow these steps to release an update:
+
+1.  **Increment Version**: Open `package.json` and change the `"version"` string (e.g., from `"2.0.0"` to `"2.0.1"`).
+2.  **Generate Bundle**:
+    ```powershell
+    npm run build
+    ```
+3.  **Pack and Publish**:
+    ```powershell
+    npx electron-builder --win -p always
+    ```
+    *Note: Ensure you have your `GH_TOKEN` environment variable set in your command-line environment prior to building.*
+
+Once compiled, the application auto-updater detects the release in the background, downloads files, and prompts the administrator to restart.
+
+---
+
+<div align="center">
+  <sub>Developed with ❤️ by <a href="https://github.com/Sathvik-Nagesh">Sathvik Nagesh</a>. Designed to bring operational efficiency to Indian schools.</sub>
+</div>

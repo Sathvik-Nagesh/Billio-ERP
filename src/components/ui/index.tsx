@@ -35,6 +35,11 @@ export const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(
 );
 Button.displayName = 'Button';
 
+export * from './AssetImage';
+export * from './StatusBadge';
+export * from './SearchInput';
+export * from './AutoFitText';
+
 // Input
 export interface InputProps extends React.InputHTMLAttributes<HTMLInputElement> {}
 export const Input = React.forwardRef<HTMLInputElement, InputProps>(

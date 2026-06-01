@@ -1,25 +1,16 @@
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
 
-interface AppSettingsStore {
+interface AppSettingsState {
   dateFormat: string;
-  printFriendly: boolean;
-  highContrast: boolean;
-  setDateFormat: (fmt: string) => void;
-  setPrintFriendly: (v: boolean) => void;
-  setHighContrast: (v: boolean) => void;
+  setDateFormat: (format: string) => void;
 }
 
-export const useAppSettingsStore = create<AppSettingsStore>()(
+export const useAppSettingsStore = create<AppSettingsState>()(
   persist(
     (set) => ({
-      dateFormat: 'DD-MM-YYYY', // Default: Indian format
-      printFriendly: false,
-      highContrast: false,
-
-      setDateFormat: (fmt) => set({ dateFormat: fmt }),
-      setPrintFriendly: (v) => set({ printFriendly: v }),
-      setHighContrast: (v) => set({ highContrast: v }),
+      dateFormat: 'dd-MM-yyyy',
+      setDateFormat: (format) => set({ dateFormat: format }),
     }),
     {
       name: 'billio-app-settings',

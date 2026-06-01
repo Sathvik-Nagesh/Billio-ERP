@@ -1,325 +1,474 @@
-import React from 'react';
-import { Moon, Sun, Keyboard, Info, Calendar, Printer } from 'lucide-react';
-import { Card, CardHeader, CardTitle, CardContent, Switch, Separator, Button } from '@/components/ui';
-import { useThemeStore } from '@/stores/useThemeStore';
+import React, { useState, useEffect, useRef } from 'react';
+import { api } from '@/lib/api';
+import { useSchoolStore } from '@/stores/useSchoolStore';
 import { useAppSettingsStore } from '@/stores/useAppSettingsStore';
-import { DATE_FORMAT_OPTIONS } from '@/lib/utils/dateFormat';
-import { createBackup, parseBackup, restoreBackup } from '@/lib/backup';
-import type { RestorePreview } from '@/lib/backup';
-import { updater } from '@/lib/updater';
-import { Download, Upload, AlertTriangle, RefreshCw, CheckCircle2 } from 'lucide-react';
+import type { SchoolSettings } from '@/types';
+import { Button, Input, Select, AssetImage } from '@/components/ui';
+import { Save, Upload, X, Shield, RefreshCw, Smartphone, Download } from 'lucide-react';
+import { createBackup, restoreBackup } from '@/lib/backup';
+import { checkForUpdates } from '@/lib/updater';
 import { toast } from 'sonner';
 
-const SHORTCUTS = [
-  { key: 'Ctrl + N', action: 'New Invoice' },
-  { key: 'Ctrl + S', action: 'Save & Download PDF' },
-  { key: 'Ctrl + P', action: 'Print Invoice' },
-];
-
-const SELECT_CLS = "h-9 w-full rounded-lg border border-[var(--color-border)] bg-[var(--color-surface)] px-3 text-sm text-[var(--color-text-primary)] focus:outline-none focus:ring-2 focus:ring-[var(--color-primary)] focus:border-transparent transition-all";
-
-export function SettingsPage() {
-  const { mode, toggleMode } = useThemeStore();
+export default function SettingsPage() {
+  const { school, loadSchool, updateSchool } = useSchoolStore();
   const { dateFormat, setDateFormat } = useAppSettingsStore();
+  const fileInputRef = useRef<HTMLInputElement>(null);
+  const signatureInputRef = useRef<HTMLInputElement>(null);
+  const sealInputRef = useRef<HTMLInputElement>(null);
   
-  // Backup state
-  const [isRestoreOpen, setIsRestoreOpen] = React.useState(false);
-  const [restorePreview, setRestorePreview] = React.useState<RestorePreview | null>(null);
-  const [restoreData, setRestoreData] = React.useState<{db: any, settings: any} | null>(null);
-  const [autoBackupFirst, setAutoBackupFirst] = React.useState(true);
-  
-  // Updater state
-  const [updateStatus, setUpdateStatus] = React.useState<string>('idle');
-  const [updateInfo, setUpdateInfo] = React.useState<any>(null);
-  const [updateProgress, setUpdateProgress] = React.useState<number>(0);
-  const [appVersion, setAppVersion] = React.useState<string>('1.1.0');
+  const [formData, setFormData] = useState<Partial<SchoolSettings>>({});
+  const [isSaving, setIsSaving] = useState(false);
+  const [backupStatus, setBackupStatus] = useState('');
 
-  React.useEffect(() => {
-    updater.getVersion().then(setAppVersion);
-    
-    const unsubs = [
-      updater.on('updater:checking', () => setUpdateStatus('checking')),
-      updater.on('updater:available', (info) => {
-        setUpdateStatus('available');
-        setUpdateInfo(info);
-      }),
-      updater.on('updater:not-available', () => setUpdateStatus('up-to-date')),
-      updater.on('updater:progress', (prog: any) => {
-        setUpdateStatus('downloading');
-        setUpdateProgress(prog.percent);
-      }),
-      updater.on('updater:downloaded', () => setUpdateStatus('downloaded')),
-      updater.on('updater:error', (err) => {
-        setUpdateStatus('error');
-        toast.error(`Updater error: ${err}`);
-      })
-    ];
-    return () => unsubs.forEach(u => u());
-  }, []);
+  useEffect(() => {
+    if (school) {
+      setFormData(school);
+    }
+  }, [school]);
 
-  const handleBackup = async () => {
-    toast.loading('Creating backup...', { id: 'backup' });
-    const res = await createBackup();
-    if (res.success) {
-      toast.success(`Backup saved successfully`, { id: 'backup' });
-    } else {
-      toast.error(res.error, { id: 'backup' });
+  const handleChange = (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => {
+    const { name, value } = e.target;
+    setFormData(prev => ({ ...prev, [name]: value }));
+  };
+
+  const handleAssetUpload = async (e: React.ChangeEvent<HTMLInputElement>, fieldName: 'logo' | 'signature' | 'seal') => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+
+    const reader = new FileReader();
+    reader.onload = async (event) => {
+      const base64 = event.target?.result as string;
+      if (window.api?.app?.saveAsset) {
+        const path = await window.api.app.saveAsset(`${fieldName}_${Date.now()}.png`, base64);
+        setFormData(prev => ({ ...prev, [fieldName]: path }));
+      } else {
+        setFormData(prev => ({ ...prev, [fieldName]: base64 }));
+      }
+    };
+    reader.readAsDataURL(file);
+  };
+
+  const handleIdCardSettingChange = (field: string, value: any) => {
+    setFormData(prev => {
+      const current = prev.id_card_settings ? JSON.parse(prev.id_card_settings) : {};
+      return { ...prev, id_card_settings: JSON.stringify({ ...current, [field]: value }) };
+    });
+  };
+
+  const handleReceiptWatermarkChange = (field: string, value: any) => {
+    setFormData(prev => {
+      const current = prev.receipt_watermark_settings ? JSON.parse(prev.receipt_watermark_settings) : {};
+      return { ...prev, receipt_watermark_settings: JSON.stringify({ ...current, [field]: value }) };
+    });
+  };
+
+  const handleSave = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setIsSaving(true);
+    try {
+      await updateSchool(formData);
+      toast.success('Settings saved successfully');
+    } catch (err) {
+      console.error(err);
+      toast.error('Failed to save settings');
+    } finally {
+      setIsSaving(false);
     }
   };
 
-  const handleFileSelect = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
-    
-    toast.loading('Validating backup...', { id: 'restore' });
-    const res = await parseBackup(file);
-    if (res.success) {
-      toast.dismiss('restore');
-      setRestorePreview(res.preview);
-      setRestoreData({ db: res.dbData, settings: res.settings });
-      setIsRestoreOpen(true);
-    } else {
-      toast.error(res.error, { id: 'restore' });
+  const handleBackup = async () => {
+    setBackupStatus('Creating backup...');
+    try {
+      const res = await createBackup();
+      if (res.success) {
+        setBackupStatus(`Backup saved to: ${res.path}`);
+        localStorage.setItem('lastBackupDate', new Date().toISOString());
+        // Dispatch custom event to notify Sidebar without reload
+        window.dispatchEvent(new Event('backup_completed'));
+      } else {
+        setBackupStatus('Backup failed or cancelled');
+      }
+    } catch (err) {
+      setBackupStatus('Error creating backup');
     }
-    e.target.value = '';
   };
 
   const handleRestore = async () => {
-    if (!restoreData) return;
-    setIsRestoreOpen(false);
-    toast.loading('Restoring data...', { id: 'restore' });
-    const res = await restoreBackup(restoreData.db, restoreData.settings, autoBackupFirst);
-    if (!res.success) {
-      toast.error(res.error, { id: 'restore' });
+    if (confirm('Warning: Restoring will overwrite all current data and restart the app. Are you sure?')) {
+      try {
+        const file = await api.backup.chooseFile();
+        if (file) {
+          setBackupStatus('Restoring backup...');
+          await restoreBackup(file);
+        }
+      } catch (err) {
+        setBackupStatus('Restore failed');
+      }
     }
-    // Success will reload the window automatically
   };
 
   return (
-    <div className="h-full overflow-y-auto p-6 animate-fade-in">
-      <div className="max-w-lg mx-auto space-y-4">
-        <h2 className="text-lg font-bold text-[var(--color-text-primary)] mb-6">Settings</h2>
-
-        {/* Appearance */}
-        <Card>
-          <CardHeader><CardTitle>Appearance</CardTitle></CardHeader>
-          <CardContent>
-            <div className="flex items-center justify-between">
-              <div className="flex items-center gap-3">
-                {mode === 'dark' ? <Moon size={18} className="text-[var(--color-primary)]" /> : <Sun size={18} className="text-amber-500" />}
-                <div>
-                  <div className="text-sm font-medium text-[var(--color-text-primary)]">Dark Mode</div>
-                  <div className="text-xs text-[var(--color-text-muted)]">Toggle between light and dark theme</div>
-                </div>
-              </div>
-              <Switch
-                id="settings-dark-mode"
-                checked={mode === 'dark'}
-                onCheckedChange={(checked) => {
-                  if ((checked && mode !== 'dark') || (!checked && mode === 'dark')) toggleMode();
-                }}
-              />
-            </div>
-          </CardContent>
-        </Card>
-
-        {/* Date & Regional Settings */}
-        <Card>
-          <CardHeader>
-            <CardTitle className="flex items-center gap-2"><Calendar size={14} />Date & Regional Settings</CardTitle>
-          </CardHeader>
-          <CardContent className="space-y-4">
-            <div>
-              <label className="block text-sm font-medium text-[var(--color-text-primary)] mb-1.5">
-                Date Format
-              </label>
-              <select
-                id="settings-date-format"
-                value={dateFormat}
-                onChange={(e) => setDateFormat(e.target.value)}
-                className={SELECT_CLS}
-              >
-                {DATE_FORMAT_OPTIONS.map(opt => (
-                  <option key={opt.value} value={opt.value}>{opt.label}</option>
-                ))}
-              </select>
-              <p className="text-xs text-[var(--color-text-muted)] mt-1.5">
-                Applies to invoice dates, due dates, history view, and PDF exports.
-              </p>
-            </div>
-            <div className="p-3 rounded-lg bg-[var(--color-surface-secondary)] border border-[var(--color-border)]">
-              <div className="text-xs text-[var(--color-text-muted)] mb-1">Preview</div>
-              <div className="text-sm font-semibold text-[var(--color-text-primary)]">
-                {/* Show live preview of today in selected format */}
-                {(() => {
-                  const today = new Date().toISOString().split('T')[0];
-                  const [yyyy, mm, dd] = today.split('-');
-                  const yy = yyyy.slice(-2);
-                  switch (dateFormat) {
-                    case 'DD-MM-YYYY': return `${dd}-${mm}-${yyyy}`;
-                    case 'DD-MM-YY':   return `${dd}-${mm}-${yy}`;
-                    case 'DD/MM/YYYY': return `${dd}/${mm}/${yyyy}`;
-                    case 'DD/MM/YY':   return `${dd}/${mm}/${yy}`;
-                    case 'MM-DD-YYYY': return `${mm}-${dd}-${yyyy}`;
-                    case 'MM/DD/YYYY': return `${mm}/${dd}/${yyyy}`;
-                    case 'YYYY-MM-DD': return `${yyyy}-${mm}-${dd}`;
-                    default: return `${dd}-${mm}-${yyyy}`;
-                  }
-                })()}
-              </div>
-            </div>
-          </CardContent>
-        </Card>
-
-        {/* Data & Backup */}
-        <Card>
-          <CardHeader>
-            <CardTitle className="flex items-center gap-2"><Download size={14} />Data & Backup</CardTitle>
-          </CardHeader>
-          <CardContent className="space-y-4">
-            <div className="flex items-center justify-between">
-              <div>
-                <div className="text-sm font-medium text-[var(--color-text-primary)]">Create Backup</div>
-                <div className="text-xs text-[var(--color-text-muted)]">Save all your invoices, businesses, and settings to a ZIP file.</div>
-              </div>
-              <Button onClick={handleBackup} size="sm" variant="outline" className="gap-2">
-                <Download size={14} /> Backup
-              </Button>
-            </div>
-            <Separator />
-            <div className="flex items-center justify-between">
-              <div>
-                <div className="text-sm font-medium text-[var(--color-text-primary)]">Restore Backup</div>
-                <div className="text-xs text-[var(--color-text-muted)]">Restore your data from a previous backup file.</div>
-              </div>
-              <div className="relative">
-                <input type="file" id="restore-file" accept=".zip" className="hidden" onChange={handleFileSelect} />
-                <Button size="sm" variant="outline" className="gap-2" onClick={() => document.getElementById('restore-file')?.click()}>
-                  <Upload size={14} /> Restore
-                </Button>
-              </div>
-            </div>
-          </CardContent>
-        </Card>
-
-        {/* App Updates */}
-        <Card>
-          <CardHeader>
-            <CardTitle className="flex items-center gap-2"><RefreshCw size={14} />App Updates</CardTitle>
-          </CardHeader>
-          <CardContent className="space-y-4">
-            <div className="flex items-center justify-between">
-              <div>
-                <div className="text-sm font-medium text-[var(--color-text-primary)]">Current Version</div>
-                <div className="text-xs text-[var(--color-text-muted)]">v{appVersion}</div>
-              </div>
-              
-              {updateStatus === 'idle' || updateStatus === 'error' ? (
-                <Button onClick={() => updater.checkForUpdates()} size="sm" variant="outline" className="gap-2">
-                  <RefreshCw size={14} /> Check for Updates
-                </Button>
-              ) : updateStatus === 'checking' ? (
-                <Button disabled size="sm" variant="outline" className="gap-2">
-                  <RefreshCw size={14} className="animate-spin" /> Checking...
-                </Button>
-              ) : updateStatus === 'up-to-date' ? (
-                <div className="text-xs font-medium text-emerald-600 flex items-center gap-1">
-                  <CheckCircle2 size={14} /> Up to date
-                </div>
-              ) : updateStatus === 'available' ? (
-                <Button onClick={() => updater.downloadUpdate()} size="sm" variant="default" className="gap-2">
-                  <Download size={14} /> Download Update
-                </Button>
-              ) : updateStatus === 'downloading' ? (
-                <div className="flex items-center gap-2 w-32">
-                  <div className="h-1.5 flex-1 bg-[var(--color-surface-tertiary)] rounded-full overflow-hidden">
-                    <div className="h-full bg-[var(--color-primary)] transition-all duration-300" style={{ width: `${updateProgress}%` }} />
-                  </div>
-                  <span className="text-xs font-mono">{Math.round(updateProgress)}%</span>
-                </div>
-              ) : updateStatus === 'downloaded' ? (
-                <Button onClick={() => updater.installUpdate()} size="sm" variant="default" className="bg-emerald-600 hover:bg-emerald-700">
-                  Restart & Install
-                </Button>
-              ) : null}
-            </div>
-          </CardContent>
-        </Card>
-
-        {/* Keyboard Shortcuts */}
-        <Card>
-          <CardHeader>
-            <CardTitle className="flex items-center gap-2"><Keyboard size={14} />Keyboard Shortcuts</CardTitle>
-          </CardHeader>
-          <CardContent>
-            <div className="space-y-2">
-              {SHORTCUTS.map(s => (
-                <div key={s.key} className="flex items-center justify-between py-1.5">
-                  <span className="text-sm text-[var(--color-text-secondary)]">{s.action}</span>
-                  <kbd className="px-2.5 py-1 rounded-md bg-[var(--color-surface-tertiary)] border border-[var(--color-border)] text-xs font-mono font-semibold text-[var(--color-text-primary)]">{s.key}</kbd>
-                </div>
-              ))}
-            </div>
-          </CardContent>
-        </Card>
-
-        {/* About */}
-        <Card>
-          <CardHeader><CardTitle className="flex items-center gap-2"><Info size={14} />About Billio</CardTitle></CardHeader>
-          <CardContent>
-            <div className="space-y-2 text-sm text-[var(--color-text-secondary)]">
-              <div className="flex justify-between"><span>Version</span><span className="font-medium">{appVersion}</span></div>
-              <div className="flex justify-between"><span>Storage</span><span className="font-medium">Local (offline-first)</span></div>
-              <div className="flex justify-between"><span>GST Mode</span><span className="font-medium">Display only (books exempt)</span></div>
-              <div className="flex justify-between"><span>Languages</span><span className="font-medium">English + Kannada</span></div>
-            </div>
-          </CardContent>
-        </Card>
+    <div className="p-6 w-full space-y-6">
+      <div className="mb-6 flex justify-between items-end">
+        <div>
+          <h2 className="text-2xl font-bold text-gray-900 dark:text-white">School Settings</h2>
+          <p className="text-sm text-gray-500 dark:text-slate-400">Manage school profile, templates, and application settings.</p>
+        </div>
+        <Button onClick={handleSave} disabled={isSaving} className="bg-blue-600 hover:bg-blue-700 min-w-[120px]">
+          {isSaving ? 'Saving...' : <><Save size={16} className="mr-2" /> Save Changes</>}
+        </Button>
       </div>
 
-      {/* Restore Confirmation Modal */}
-      {isRestoreOpen && restorePreview && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 animate-fade-in">
-          <div className="bg-[var(--color-surface)] rounded-xl shadow-xl w-full max-w-md p-6 m-4">
-            <h3 className="text-lg font-bold text-[var(--color-text-primary)] flex items-center gap-2 mb-4">
-              <AlertTriangle className="text-amber-500" />
-              Restore Backup
-            </h3>
+      <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+        
+        {/* Left Column: School Profile */}
+        <div className="md:col-span-2 space-y-6">
+          <div className="bg-white dark:bg-slate-900 p-6 rounded-xl border border-gray-200 dark:border-slate-800 shadow-sm">
+            <h3 className="text-lg font-semibold border-b border-gray-100 dark:border-slate-800 pb-3 mb-4">School Profile</h3>
             
-            <div className="space-y-3 mb-6">
-              <p className="text-sm text-[var(--color-text-secondary)]">
-                You are about to restore a backup created on <strong className="text-[var(--color-text-primary)]">{new Date(restorePreview.createdAt).toLocaleString()}</strong>.
-              </p>
-              
-              <div className="bg-[var(--color-surface-secondary)] p-3 rounded-lg border border-[var(--color-border)] grid grid-cols-2 gap-2 text-sm">
-                <div>Businesses: <strong>{restorePreview.businessCount}</strong></div>
-                <div>Invoices: <strong>{restorePreview.invoiceCount}</strong></div>
-                <div>Customers: <strong>{restorePreview.customerCount}</strong></div>
-                <div>Books: <strong>{restorePreview.bookCount}</strong></div>
+            <div className="flex gap-6 mb-6">
+              <div className="w-32 h-32 rounded-lg bg-gray-100 dark:bg-slate-800 border-2 border-dashed border-gray-300 dark:border-slate-600 flex items-center justify-center overflow-hidden relative group shrink-0">
+                {formData.logo ? (
+                  <>
+                    <AssetImage src={formData.logo} alt="School Logo" className="w-full h-full object-contain p-2" />
+                    <div className="absolute inset-0 bg-black/50 flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity">
+                      <button type="button" onClick={() => setFormData(prev => ({ ...prev, logo: '' }))} className="text-white hover:text-red-400 p-2">
+                        <X size={24} />
+                      </button>
+                    </div>
+                  </>
+                ) : (
+                  <div className="text-center p-4">
+                    <Upload size={24} className="mx-auto text-gray-400 mb-2" />
+                    <span className="text-xs text-gray-500">School Logo</span>
+                  </div>
+                )}
+                <input type="file" accept="image/*" className="hidden" ref={fileInputRef} onChange={(e) => handleAssetUpload(e, 'logo')} />
               </div>
-              
-              <div className="bg-red-50 dark:bg-red-950/30 p-3 rounded-lg border border-red-200 dark:border-red-900 text-sm text-red-800 dark:text-red-400">
-                <strong>Warning:</strong> This will completely overwrite all your current data. This action cannot be undone.
+              <div className="pt-2">
+                <Button type="button" variant="outline" onClick={() => fileInputRef.current?.click()}>
+                  Upload Logo
+                </Button>
+                <p className="text-xs text-gray-500 mt-2 max-w-[200px]">
+                  Recommended size: 256x256px. Will be displayed on all fee receipts and ID cards.
+                </p>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-6 mb-6">
+              <div className="flex gap-4">
+                <div className="w-24 h-24 rounded-lg bg-gray-100 dark:bg-slate-800 border-2 border-dashed border-gray-300 dark:border-slate-600 flex items-center justify-center overflow-hidden relative group shrink-0">
+                  {formData.signature ? (
+                    <>
+                      <AssetImage src={formData.signature} alt="Principal Signature" className="w-full h-full object-contain p-2" />
+                      <div className="absolute inset-0 bg-black/50 flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity">
+                        <button type="button" onClick={() => setFormData(prev => ({ ...prev, signature: '' }))} className="text-white hover:text-red-400 p-2"><X size={20} /></button>
+                      </div>
+                    </>
+                  ) : (
+                    <div className="text-center p-2"><Upload size={16} className="mx-auto text-gray-400 mb-1" /><span className="text-[10px] text-gray-500">Signature</span></div>
+                  )}
+                  <input type="file" accept="image/*" className="hidden" ref={signatureInputRef} onChange={(e) => handleAssetUpload(e, 'signature')} />
+                </div>
+                <div className="pt-1">
+                  <Button type="button" size="sm" variant="outline" onClick={() => signatureInputRef.current?.click()}>Upload Signature</Button>
+                  <p className="text-[10px] text-gray-500 mt-1 max-w-[150px]">Transparent PNG preferred.</p>
+                </div>
               </div>
 
-              <label className="flex items-center gap-2 mt-2 cursor-pointer">
-                <input 
-                  type="checkbox" 
-                  checked={autoBackupFirst} 
-                  onChange={(e) => setAutoBackupFirst(e.target.checked)} 
-                  className="rounded border-gray-300" 
-                />
-                <span className="text-sm font-medium">Create an automatic backup before restoring</span>
-              </label>
+              <div className="flex gap-4">
+                <div className="w-24 h-24 rounded-lg bg-gray-100 dark:bg-slate-800 border-2 border-dashed border-gray-300 dark:border-slate-600 flex items-center justify-center overflow-hidden relative group shrink-0">
+                  {formData.seal ? (
+                    <>
+                      <AssetImage src={formData.seal} alt="School Seal" className="w-full h-full object-contain p-2" />
+                      <div className="absolute inset-0 bg-black/50 flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity">
+                        <button type="button" onClick={() => setFormData(prev => ({ ...prev, seal: '' }))} className="text-white hover:text-red-400 p-2"><X size={20} /></button>
+                      </div>
+                    </>
+                  ) : (
+                    <div className="text-center p-2"><Upload size={16} className="mx-auto text-gray-400 mb-1" /><span className="text-[10px] text-gray-500">School Seal</span></div>
+                  )}
+                  <input type="file" accept="image/*" className="hidden" ref={sealInputRef} onChange={(e) => handleAssetUpload(e, 'seal')} />
+                </div>
+                <div className="pt-1">
+                  <Button type="button" size="sm" variant="outline" onClick={() => sealInputRef.current?.click()}>Upload Seal</Button>
+                  <p className="text-[10px] text-gray-500 mt-1 max-w-[150px]">Transparent PNG preferred.</p>
+                </div>
+              </div>
             </div>
-            
-            <div className="flex items-center justify-end gap-3">
-              <Button variant="outline" onClick={() => setIsRestoreOpen(false)}>Cancel</Button>
-              <Button variant="destructive" onClick={handleRestore}>Confirm Restore</Button>
+
+            <div className="grid grid-cols-2 gap-4">
+              <div className="col-span-2">
+                <label className="block text-sm font-medium mb-1">School Name</label>
+                <Input name="name" value={formData.name || ''} onChange={handleChange} required />
+              </div>
+              <div className="col-span-2">
+                <label className="block text-sm font-medium mb-1">Address</label>
+                <textarea 
+                  name="address" 
+                  value={formData.address || ''} 
+                  onChange={handleChange} 
+                  className="w-full rounded-md border border-gray-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
+                  rows={2}
+                />
+              </div>
+              <div>
+                <label className="block text-sm font-medium mb-1">Phone Number</label>
+                <Input name="phone" value={formData.phone || ''} onChange={handleChange} />
+              </div>
+              <div>
+                <label className="block text-sm font-medium mb-1">Email</label>
+                <Input name="email" value={formData.email || ''} onChange={handleChange} />
+              </div>
+              <div>
+                <label className="block text-sm font-medium mb-1">Website</label>
+                <Input name="website" value={formData.website || ''} onChange={handleChange} />
+              </div>
+              <div>
+                <label className="block text-sm font-medium mb-1">Tax / GST Number (Optional)</label>
+                <Input name="gstin" value={formData.gstin || ''} onChange={handleChange} />
+              </div>
+            </div>
+          </div>
+
+          <div className="bg-white dark:bg-slate-900 p-6 rounded-xl border border-gray-200 dark:border-slate-800 shadow-sm">
+            <h3 className="text-lg font-semibold border-b border-gray-100 dark:border-slate-800 pb-3 mb-4">Payment & UPI Setup</h3>
+            <div className="grid grid-cols-2 gap-4">
+              <div>
+                <label className="block text-sm font-medium mb-1 flex items-center gap-2"><Smartphone size={16} /> UPI ID (for QR codes)</label>
+                <Input name="upi_id" value={formData.upi_id || ''} onChange={handleChange} placeholder="e.g. school@sbi" />
+              </div>
+              <div>
+                <div className="flex justify-between items-center mb-1">
+                  <label className="block text-sm font-medium">Default Receipt Note</label>
+                  <select 
+                    onChange={(e) => {
+                      if (e.target.value) {
+                        setFormData(prev => ({ ...prev, terms_conditions: e.target.value }));
+                      }
+                    }}
+                    className="text-xs border border-[var(--color-border)] rounded bg-[var(--color-surface)] text-[var(--color-text-secondary)] px-2 py-0.5 max-w-[150px] focus:outline-none cursor-pointer"
+                    defaultValue=""
+                  >
+                    <option value="" disabled>Select Preset...</option>
+                    <option value="Fees once paid are non-refundable and non-transferable.">Non-Refundable</option>
+                    <option value="Please pay fees by the 10th of every month to avoid a late fee penalty of ₹50 per day.">Late Fee Policy</option>
+                    <option value="Receipt is subject to realization of cheque/draft. Term fees are non-refundable.">Cheque/Draft Policy</option>
+                    <option value="This is a computer-generated receipt and does not require a physical signature.">Computer Generated</option>
+                    <option value="Admission and registration charges are completely non-refundable.">No Admission Refund</option>
+                  </select>
+                </div>
+                <Input name="terms_conditions" value={formData.terms_conditions || ''} onChange={handleChange} placeholder="e.g. Fees once paid are not refundable" />
+              </div>
+              <div className="col-span-2">
+                <label className="block text-sm font-medium mb-1">Bank Details (Optional - shown on receipt)</label>
+                <div className="grid grid-cols-2 gap-4">
+                  <div>
+                    <label className="block text-sm font-medium mb-1">Bank Name</label>
+                    <Input name="bank_name" value={formData.bank_name || ''} onChange={handleChange} placeholder="e.g. SBI" />
+                  </div>
+                  <div>
+                    <label className="block text-sm font-medium mb-1">IFSC Code</label>
+                    <Input name="ifsc_code" value={formData.ifsc_code || ''} onChange={handleChange} placeholder="e.g. SBIN0001234" />
+                  </div>
+                  <div className="col-span-2">
+                    <label className="block text-sm font-medium mb-1">Account Number</label>
+                    <Input name="account_number" value={formData.account_number || ''} onChange={handleChange} placeholder="e.g. 1234567890" />
+                  </div>
+                </div>
+              </div>
             </div>
           </div>
         </div>
-      )}
+
+        {/* Right Column: App Settings & Admin */}
+        <div className="space-y-6">
+          <div className="bg-white dark:bg-slate-900 p-6 rounded-xl border border-gray-200 dark:border-slate-800 shadow-sm">
+            <h3 className="text-lg font-semibold border-b border-gray-100 dark:border-slate-800 pb-3 mb-4">Application Preferences</h3>
+            <div className="space-y-4">
+              <h4 className="text-sm font-bold text-gray-700 dark:text-gray-300">General Options</h4>
+              <div>
+                <label className="block text-sm font-medium mb-1">Date Format</label>
+                <Select value={dateFormat} onChange={(e) => setDateFormat(e.target.value)}>
+                  <option value="dd/MM/yyyy">DD/MM/YYYY (Indian)</option>
+                  <option value="MM/dd/yyyy">MM/DD/YYYY (US)</option>
+                  <option value="yyyy-MM-dd">YYYY-MM-DD (ISO)</option>
+                </Select>
+              </div>
+
+              <div className="border-t border-gray-100 dark:border-slate-800 pt-4 mt-4">
+                <h4 className="text-sm font-bold text-gray-700 dark:text-gray-300 mb-3">Receipt Number Generator</h4>
+                <div className="grid grid-cols-2 gap-4">
+                  <div>
+                    <label className="block text-xs font-medium mb-1">Prefix</label>
+                    <Input name="receipt_prefix" value={formData.receipt_prefix || 'REC'} onChange={handleChange} />
+                  </div>
+                  <div>
+                    <label className="block text-xs font-medium mb-1">Year Format</label>
+                    <Select name="receipt_year_format" value={formData.receipt_year_format || 'FY'} onChange={(e) => setFormData(prev => ({ ...prev, receipt_year_format: e.target.value as any }))}>
+                      <option value="FY">Financial Year (e.g. 2526)</option>
+                      <option value="YYYY">Full Year (e.g. 2025)</option>
+                      <option value="YY">Short Year (e.g. 25)</option>
+                      <option value="NONE">None</option>
+                    </Select>
+                  </div>
+                </div>
+              </div>
+
+              <div className="border-t border-gray-100 dark:border-slate-800 pt-4 mt-4">
+                <h4 className="text-sm font-bold text-gray-700 dark:text-gray-300 mb-3">Admission Number Generator</h4>
+                <div className="grid grid-cols-2 gap-4">
+                  <div>
+                    <label className="block text-xs font-medium mb-1">Prefix</label>
+                    <Input name="admission_prefix" value={formData.admission_prefix || 'ADM'} onChange={handleChange} />
+                  </div>
+                  <div>
+                    <label className="block text-xs font-medium mb-1">Year Format</label>
+                    <Select name="admission_year_format" value={formData.admission_year_format || 'YYYY'} onChange={(e) => setFormData(prev => ({ ...prev, admission_year_format: e.target.value as any }))}>
+                      <option value="FY">Financial Year (e.g. 2526)</option>
+                      <option value="YYYY">Full Year (e.g. 2025)</option>
+                      <option value="YY">Short Year (e.g. 25)</option>
+                      <option value="NONE">None</option>
+                    </Select>
+                  </div>
+                  <div className="col-span-2">
+                    <label className="block text-xs font-medium mb-1">Number Padding (e.g. 4 for 0001)</label>
+                    <Input type="number" name="admission_padding" value={formData.admission_padding || 4} onChange={handleChange} min={1} max={6} />
+                  </div>
+                </div>
+              </div>
+
+              <div className="border-t border-gray-100 dark:border-slate-800 pt-4 mt-4">
+                <h4 className="text-sm font-bold text-gray-700 dark:text-gray-300 mb-3">ID Card Settings</h4>
+                <div className="space-y-3">
+                  {(() => {
+                    let settings: any = {};
+                    try { settings = formData.id_card_settings ? JSON.parse(formData.id_card_settings) : {}; } catch(e){}
+                    const isChecked = (key: string, def = true) => settings[key] !== undefined ? settings[key] : def;
+                    return (
+                      <>
+                        <div className="flex gap-4 mb-4">
+                          <label className="flex items-center gap-2 text-sm">
+                            <input type="radio" name="orientation" checked={settings.orientation !== 'landscape'} onChange={() => handleIdCardSettingChange('orientation', 'portrait')} />
+                            Portrait
+                          </label>
+                          <label className="flex items-center gap-2 text-sm">
+                            <input type="radio" name="orientation" checked={settings.orientation === 'landscape'} onChange={() => handleIdCardSettingChange('orientation', 'landscape')} />
+                            Landscape
+                          </label>
+                        </div>
+                        <div className="grid grid-cols-2 gap-2">
+                          <label className="flex items-center gap-2 text-sm">
+                            <input type="checkbox" checked={isChecked('showBloodGroup')} onChange={(e) => handleIdCardSettingChange('showBloodGroup', e.target.checked)} /> Show Blood Group
+                          </label>
+                          <label className="flex items-center gap-2 text-sm">
+                            <input type="checkbox" checked={isChecked('showParentNumber')} onChange={(e) => handleIdCardSettingChange('showParentNumber', e.target.checked)} /> Show Parent No.
+                          </label>
+                          <label className="flex items-center gap-2 text-sm">
+                            <input type="checkbox" checked={isChecked('showAddress')} onChange={(e) => handleIdCardSettingChange('showAddress', e.target.checked)} /> Show Address
+                          </label>
+                          <label className="flex items-center gap-2 text-sm">
+                            <input type="checkbox" checked={isChecked('showQRCode')} onChange={(e) => handleIdCardSettingChange('showQRCode', e.target.checked)} /> Show QR Code
+                          </label>
+                          <label className="flex items-center gap-2 text-sm">
+                            <input type="checkbox" checked={isChecked('showSignature')} onChange={(e) => handleIdCardSettingChange('showSignature', e.target.checked)} /> Show Signature
+                          </label>
+                          <label className="flex items-center gap-2 text-sm">
+                            <input type="checkbox" checked={isChecked('showSeal')} onChange={(e) => handleIdCardSettingChange('showSeal', e.target.checked)} /> Show Seal
+                          </label>
+                        </div>
+                      </>
+                    );
+                  })()}
+                </div>
+              </div>
+
+              <div className="border-t border-gray-100 dark:border-slate-800 pt-4 mt-4">
+                <h4 className="text-sm font-bold text-gray-700 dark:text-gray-300 mb-3">Receipt Watermark</h4>
+                <div className="space-y-3">
+                  {(() => {
+                    let wSettings: any = {};
+                    try { wSettings = formData.receipt_watermark_settings ? JSON.parse(formData.receipt_watermark_settings) : {}; } catch(e){}
+                    return (
+                      <>
+                        <label className="flex items-center gap-2 text-sm font-medium">
+                          <input type="checkbox" checked={wSettings.enabled || false} onChange={(e) => handleReceiptWatermarkChange('enabled', e.target.checked)} />
+                          Enable Watermark
+                        </label>
+                        {wSettings.enabled && (
+                          <>
+                            <div className="flex gap-4">
+                              <label className="flex items-center gap-2 text-sm">
+                                <input type="radio" name="wType" checked={wSettings.type === 'text'} onChange={() => handleReceiptWatermarkChange('type', 'text')} />
+                                Text
+                              </label>
+                              <label className="flex items-center gap-2 text-sm">
+                                <input type="radio" name="wType" checked={wSettings.type === 'image'} onChange={() => handleReceiptWatermarkChange('type', 'image')} />
+                                Image
+                              </label>
+                            </div>
+
+                            {wSettings.type === 'text' && (
+                              <Input placeholder="Watermark Text (e.g. SCHOOL NAME)" value={wSettings.text || ''} onChange={(e) => handleReceiptWatermarkChange('text', e.target.value)} />
+                            )}
+                            {wSettings.type === 'image' && (
+                              <Select value={wSettings.imageSource || 'none'} onChange={(e) => handleReceiptWatermarkChange('imageSource', e.target.value)}>
+                                <option value="none">Select source...</option>
+                                <option value="logo">School Logo</option>
+                                <option value="seal">School Seal</option>
+                              </Select>
+                            )}
+
+                            <div className="grid grid-cols-2 gap-4">
+                              <label className="flex items-center gap-2 text-xs">
+                                <input type="checkbox" checked={wSettings.autoPaid ?? true} onChange={(e) => handleReceiptWatermarkChange('autoPaid', e.target.checked)} />
+                                Auto 'PAID' status
+                              </label>
+                              <label className="flex items-center gap-2 text-xs">
+                                <input type="checkbox" checked={wSettings.autoDuplicate ?? false} onChange={(e) => handleReceiptWatermarkChange('autoDuplicate', e.target.checked)} />
+                                Auto 'DUPLICATE'
+                              </label>
+                            </div>
+                          </>
+                        )}
+                      </>
+                    );
+                  })()}
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div className="bg-white dark:bg-slate-900 p-6 rounded-xl border border-gray-200 dark:border-slate-800 shadow-sm border-t-4 border-t-blue-500">
+            <h3 className="text-lg font-semibold flex items-center gap-2 border-b border-gray-100 dark:border-slate-800 pb-3 mb-4">
+              <Shield size={18} className="text-blue-500" /> Database & Admin
+            </h3>
+            
+            <div className="space-y-4">
+              <div>
+                <Button variant="outline" onClick={handleBackup} className="w-full bg-blue-50 text-blue-700 hover:bg-blue-100 dark:bg-blue-900/20 dark:text-blue-400 dark:hover:bg-blue-900/40 border border-blue-200 dark:border-blue-800 justify-start">
+                  <Download size={16} className="mr-2" /> Backup Database Now
+                </Button>
+                {backupStatus && <p className="text-xs text-gray-500 mt-2 px-1 break-all">{backupStatus}</p>}
+              </div>
+              
+              <div className="pt-4 border-t border-gray-100 dark:border-slate-800">
+                <Button variant="outline" onClick={handleRestore} className="w-full text-red-600 hover:bg-red-50 hover:text-red-700 border-red-200 dark:border-red-900/50 justify-start">
+                  <RefreshCw size={16} className="mr-2" /> Restore Database
+                </Button>
+                <p className="text-xs text-red-500 mt-2 px-1">Warning: Will overwrite current data.</p>
+              </div>
+
+              <div className="pt-4 border-t border-gray-100 dark:border-slate-800">
+                <Button variant="outline" onClick={() => checkForUpdates()} className="w-full justify-start">
+                  Check for Updates
+                </Button>
+              </div>
+            </div>
+          </div>
+        </div>
+
+      </div>
     </div>
   );
 }

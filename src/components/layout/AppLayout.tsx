@@ -1,41 +1,32 @@
-import React from 'react';
-import { useLocation } from 'react-router-dom';
-import { Sidebar } from './Sidebar';
-import { Header } from './Header';
-import { Toaster } from 'sonner';
-
-const pageTitles: Record<string, string> = {
-  '/': 'Home',
-  '/invoice/new': 'New Invoice',
-  '/history': 'Invoice History',
-  '/businesses': 'Business Profiles',
-  '/businesses/new': 'New Business',
-  '/books': 'Book Catalog',
-  '/settings': 'Settings',
-};
-
-function getTitle(pathname: string): string {
-  if (pathname.startsWith('/invoice/edit/')) return 'Edit Invoice';
-  if (pathname.startsWith('/businesses/edit/')) return 'Edit Business';
-  return pageTitles[pathname] ?? 'Billio';
-}
+import React, { useEffect } from 'react';
+import Sidebar from './Sidebar';
+import Header from './Header';
+import GlobalSearchModal from '../shared/GlobalSearchModal';
+import { useSearchStore } from '@/stores/useSearchStore';
+import { DevDiagnosticsPanel, useDevDiagnostics } from '../shared/DevDiagnosticsPanel';
 
 export function AppLayout({ children }: { children: React.ReactNode }) {
-  const location = useLocation();
-  const title = getTitle(location.pathname);
+  useEffect(() => {
+    // Pre-warm the search index on app start so Ctrl+K is instant
+    const store = useSearchStore.getState();
+    if (!store.isReady && !store.isLoading) {
+      store.initIndex();
+    }
+  }, []);
+
+  const devDiagnostics = useDevDiagnostics();
 
   return (
-    <>
-      <Toaster position="top-right" richColors />
-      <div className="flex h-screen w-screen overflow-hidden bg-[var(--color-surface-secondary)]">
-        <Sidebar />
-      <div className="flex flex-col flex-1 overflow-hidden min-w-0">
-        <Header title={title} />
-        <main className="flex-1 overflow-hidden">
+    <div className="flex h-screen w-full bg-gray-50 dark:bg-slate-950 text-gray-900 dark:text-gray-100 overflow-hidden font-sans antialiased">
+      <Sidebar />
+      <div className="flex-1 flex flex-col min-w-0">
+        <Header />
+        <main className="flex-1 overflow-y-auto custom-scrollbar relative">
           {children}
         </main>
       </div>
-      </div>
-    </>
+      <GlobalSearchModal />
+      <DevDiagnosticsPanel isOpen={devDiagnostics.isOpen} onClose={() => devDiagnostics.setIsOpen(false)} />
+    </div>
   );
 }

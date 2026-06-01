@@ -1,85 +1,85 @@
 import React, { useEffect } from 'react';
-import { HashRouter, Routes, Route, Navigate } from 'react-router-dom';
+import { HashRouter, Routes, Route, Navigate, useNavigate } from 'react-router-dom';
 import { AppLayout } from '@/components/layout/AppLayout';
-import { HomePage } from '@/pages/HomePage';
-import { NewInvoicePage } from '@/pages/NewInvoicePage';
-import { InvoiceHistoryPage } from '@/pages/InvoiceHistoryPage';
-import { BusinessProfilesPage } from '@/pages/BusinessProfilesPage';
-import { BusinessFormPage } from '@/pages/BusinessFormPage';
-import { SettingsPage } from '@/pages/SettingsPage';
-import { BookCatalogPage } from '@/pages/BookCatalogPage';
+import HomePage from '@/pages/HomePage';
+import StudentsPage from '@/pages/StudentsPage';
+import StudentFormPage from '@/pages/StudentFormPage';
+import StudentDetailPage from '@/pages/StudentDetailPage';
+import FeeSetupPage from '@/pages/FeeSetupPage';
+import FeeCollectionPage from '@/pages/FeeCollectionPage';
+import BulkFeeCollectionPage from '@/pages/BulkFeeCollectionPage';
+import FeeHistoryPage from '@/pages/FeeHistoryPage';
+import ReportsPage from '@/pages/ReportsPage';
+import IDCardsPage from '@/pages/IDCardsPage';
+import ReminderCenterPage from '@/pages/ReminderCenterPage';
+import SettingsPage from '@/pages/SettingsPage';
+import AcademicSetupPage from '@/pages/AcademicSetupPage';
+import SetupWizardPage from '@/pages/SetupWizardPage';
 import { useThemeStore } from '@/stores/useThemeStore';
-import { useBusinessStore } from '@/stores/useBusinessStore';
-import { useInvoiceStore } from '@/stores/useInvoiceStore';
-import { useNavigate } from 'react-router-dom';
-
-function KeyboardShortcuts() {
-  const navigate = useNavigate();
-  const { resetForm } = useInvoiceStore();
-
-  useEffect(() => {
-    const handler = (e: KeyboardEvent) => {
-      const ctrl = e.ctrlKey || e.metaKey;
-      if (!ctrl) return;
-
-      if (e.key === 'n' || e.key === 'N') {
-        e.preventDefault();
-        resetForm();
-        navigate('/invoice/new');
-      }
-      if (e.key === 's' || e.key === 'S') {
-        // PDF download — trigger via button click
-        e.preventDefault();
-        const btn = document.getElementById('invoice-pdf-btn') as HTMLButtonElement | null;
-        btn?.click();
-      }
-      if (e.key === 'p' || e.key === 'P') {
-        // Print
-        e.preventDefault();
-        const btn = document.getElementById('invoice-print-btn') as HTMLButtonElement | null;
-        btn?.click();
-      }
-    };
-    document.addEventListener('keydown', handler);
-    return () => document.removeEventListener('keydown', handler);
-  }, [navigate, resetForm]);
-
-  return null;
-}
+import { useSchoolStore } from '@/stores/useSchoolStore';
+import { Toaster } from 'sonner';
 
 function AppInit() {
   const { mode } = useThemeStore();
-  const { load } = useBusinessStore();
+  const { loadSchool } = useSchoolStore();
 
   useEffect(() => {
     // Apply theme on mount
     document.documentElement.classList.toggle('dark', mode === 'dark');
-    // Load businesses
-    load();
-  }, []);
+    // Load school settings
+    loadSchool();
+  }, [mode, loadSchool]);
 
   return null;
+}
+
+function PrivateRoutes() {
+  const { school, isLoaded } = useSchoolStore();
+  const navigate = useNavigate();
+
+  useEffect(() => {
+    if (isLoaded && (!school?.name || school.name === 'My School')) {
+      navigate('/setup');
+    }
+  }, [school, isLoaded, navigate]);
+
+  return (
+    <AppLayout>
+      <Routes>
+        <Route path="/" element={<HomePage />} />
+        
+        <Route path="/students" element={<StudentsPage />} />
+        <Route path="/students/new" element={<StudentFormPage />} />
+        <Route path="/students/edit/:id" element={<StudentFormPage />} />
+        <Route path="/students/:id" element={<StudentDetailPage />} />
+        
+        <Route path="/fee-setup" element={<FeeSetupPage />} />
+        <Route path="/fee-collection" element={<FeeCollectionPage />} />
+        <Route path="/fee-collection/bulk" element={<BulkFeeCollectionPage />} />
+        <Route path="/fee-history" element={<FeeHistoryPage />} />
+        
+        <Route path="/reports" element={<ReportsPage />} />
+        <Route path="/id-cards" element={<IDCardsPage />} />
+        <Route path="/reminders" element={<ReminderCenterPage />} />
+        
+        <Route path="/academic-setup" element={<AcademicSetupPage />} />
+        <Route path="/settings" element={<SettingsPage />} />
+        
+        <Route path="*" element={<Navigate to="/" replace />} />
+      </Routes>
+    </AppLayout>
+  );
 }
 
 export default function App() {
   return (
     <HashRouter>
       <AppInit />
-      <AppLayout>
-        <KeyboardShortcuts />
-        <Routes>
-          <Route path="/" element={<HomePage />} />
-          <Route path="/invoice/new" element={<NewInvoicePage />} />
-          <Route path="/invoice/edit/:id" element={<NewInvoicePage />} />
-          <Route path="/history" element={<InvoiceHistoryPage />} />
-          <Route path="/businesses" element={<BusinessProfilesPage />} />
-          <Route path="/businesses/new" element={<BusinessFormPage />} />
-          <Route path="/businesses/edit/:id" element={<BusinessFormPage />} />
-          <Route path="/books" element={<BookCatalogPage />} />
-          <Route path="/settings" element={<SettingsPage />} />
-          <Route path="*" element={<Navigate to="/" replace />} />
-        </Routes>
-      </AppLayout>
+      <Routes>
+        <Route path="/setup" element={<SetupWizardPage />} />
+        <Route path="/*" element={<PrivateRoutes />} />
+      </Routes>
+      <Toaster position="bottom-right" richColors />
     </HashRouter>
   );
 }

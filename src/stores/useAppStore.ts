@@ -1,27 +1,23 @@
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
 
-interface AppStore {
+interface AppState {
   sidebarCollapsed: boolean;
-  currentEditInvoiceId: string | null;
-  toggleSidebar: () => void;
-  setSidebarCollapsed: (v: boolean) => void;
-  setCurrentEditInvoiceId: (id: string | null) => void;
+  academicYear: string;
+  setSidebarCollapsed: (collapsed: boolean) => void;
+  setAcademicYear: (year: string) => void;
 }
 
-export const useAppStore = create<AppStore>()(
+export const useAppStore = create<AppState>()(
   persist(
-    (set, get) => ({
+    (set) => ({
       sidebarCollapsed: false,
-      currentEditInvoiceId: null,
-
-      toggleSidebar: () => set({ sidebarCollapsed: !get().sidebarCollapsed }),
-      setSidebarCollapsed: (v) => set({ sidebarCollapsed: v }),
-      setCurrentEditInvoiceId: (id) => set({ currentEditInvoiceId: id }),
+      academicYear: '2025-26', // Will be overridden by school settings later, but good default
+      setSidebarCollapsed: (collapsed) => set({ sidebarCollapsed: collapsed }),
+      setAcademicYear: (year) => set({ academicYear: year }),
     }),
     {
       name: 'billio-app-state',
-      partialize: (state) => ({ sidebarCollapsed: state.sidebarCollapsed }),
     }
   )
 );

@@ -1,6 +1,8 @@
 @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800;900&family=Outfit:wght@300;400;500;600;700;800;900&family=Roboto:ital,wght@0,300;0,400;0,500;0,700;0,900;1,400&family=Open+Sans:wght@300;400;500;600;700;800&family=Source+Sans+3:wght@300;400;500;600;700;900&family=Noto+Sans:wght@300;400;500;600;700;800;900&family=Lato:ital,wght@0,300;0,400;0,700;0,900;1,400&family=Poppins:ital,wght@0,300;0,400;0,500;0,600;0,700;0,800;0,900;1,400&family=Montserrat:ital,wght@0,300;0,400;0,500;0,600;0,700;0,800;0,900;1,400&family=Nunito+Sans:wght@300;400;500;600;700;800;900&family=Work+Sans:wght@300;400;500;600;700;800;900&family=Merriweather:ital,wght@0,300;0,400;0,700;0,900;1,400&family=Libre+Baskerville:ital,wght@0,400;0,700;1,400&family=Playfair+Display:ital,wght@0,400;0,600;0,700;0,900;1,400&family=Noto+Sans+Kannada:wght@300;400;500;600;700&display=swap');
 
 @import "tailwindcss";
+@custom-variant dark (&:where(.dark, .dark *));
+
 @theme {
   --color-primary: #6366f1;
   --color-primary-50: #eef2ff;
@@ -22,10 +24,10 @@
   --color-text-primary: #0f172a;
   --color-text-secondary: #475569;
   --color-text-muted: #94a3b8;
-  --color-sidebar: #1e1b4b;
-  --color-sidebar-item-active: #312e81;
-  --color-sidebar-text: #c7d2fe;
-  --color-sidebar-text-active: #ffffff;
+  --color-sidebar: #ffffff;
+  --color-sidebar-item-active: #eef2ff;
+  --color-sidebar-text: #475569;
+  --color-sidebar-text-active: #4f46e5;
 
   --font-sans: 'Inter', 'Outfit', system-ui, sans-serif;
   --font-display: 'Outfit', 'Inter', system-ui, sans-serif;
@@ -73,6 +75,8 @@ html {
   font-size: 16px;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
+  height: 100%;
+  width: 100%;
 }
 
 body {
@@ -80,16 +84,17 @@ body {
   background-color: var(--color-surface-secondary);
   color: var(--color-text-primary);
   overflow: hidden;
-  height: 100vh;
-  width: 100vw;
+  height: 100%;
+  width: 100%;
 }
 
 #root {
-  height: 100vh;
-  width: 100vw;
+  height: 100%;
+  width: 100%;
   display: flex;
   overflow: hidden;
 }
+
 
 /* Scrollbar styling */
 ::-webkit-scrollbar {
@@ -243,3 +248,19 @@ input[type=number] { -moz-appearance: textfield; }
 .font-invoice-merriweather { font-family: 'Merriweather', serif; }
 .font-invoice-playfair { font-family: 'Playfair Display', serif; }
 .font-invoice-kannada { font-family: 'Noto Sans Kannada', sans-serif; }
+
+/* Global dropdown styling fix for dark/light mode */
+select option {
+  background-color: var(--color-surface);
+  color: var(--color-text-primary);
+}
+
+/* Date input calendar icon styling */
+input[type="date"]::-webkit-calendar-picker-indicator {
+  cursor: pointer;
+  filter: invert(0);
+}
+.dark input[type="date"]::-webkit-calendar-picker-indicator {
+  filter: invert(1);
+}
+

@@ -1,22 +1,6 @@
-import type { Business, Invoice, InvoiceItem, ThemeOverrides } from '@/types';
-import type { InvoiceCalculations } from '@/types';
-
-export interface TemplateProps {
-  invoice: Partial<Invoice>;
-  business: Business | null;
-  items: InvoiceItem[] | { id: string; srNo: number; productName: string; isbn: string; quantity: number; unitPrice: number; lineTotal: number }[];
-  calculations: InvoiceCalculations;
-  language: 'en' | 'kn';
-  themeOverrides?: ThemeOverrides;
-  pageNumber?: number;
-  totalPages?: number;
-}
-
-export type TemplateId =
-  | 'minimal-modern'
-  | 'premium-corporate'
-  | 'traditional-indian'
-  | 'publication-focus'
-  | 'elegant-serif'
-  | 'bold-contemporary';
-
+export type { ReceiptTemplateProps } from '@/types';
+export const TEMPLATES = [
+  { id: 'modern', name: 'Modern' },
+  { id: 'traditional', name: 'Traditional' },
+  { id: 'cbse', name: 'CBSE Style' },
+] as const;

@@ -1,3 +1,12 @@
+// ─────────────────────────────────────────────────────────────────────────────
+// Billio — src/lib/utils/currency.ts
+// Indian currency formatting and amount-to-words converter.
+// ─────────────────────────────────────────────────────────────────────────────
+
+/**
+ * Format a number as Indian Rupees (₹) with Indian grouping.
+ * Example: 123456.5 → "₹1,23,456.50"
+ */
 export function formatINR(amount: number): string {
   return new Intl.NumberFormat('en-IN', {
     style: 'currency',
@@ -7,6 +16,10 @@ export function formatINR(amount: number): string {
   }).format(amount);
 }
 
+/**
+ * Format a number with Indian grouping but without the currency symbol.
+ * Example: 123456.5 → "1,23,456.50"
+ */
 export function formatNumber(amount: number): string {
   return new Intl.NumberFormat('en-IN', {
     minimumFractionDigits: 2,
@@ -14,40 +27,52 @@ export function formatNumber(amount: number): string {
   }).format(amount);
 }
 
-const ones = [
+// ─── Amount to Words ─────────────────────────────────────────────────────────
+
+const ones: string[] = [
   '', 'One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven', 'Eight', 'Nine',
   'Ten', 'Eleven', 'Twelve', 'Thirteen', 'Fourteen', 'Fifteen', 'Sixteen',
   'Seventeen', 'Eighteen', 'Nineteen',
 ];
-const tens = [
+
+const tens: string[] = [
   '', '', 'Twenty', 'Thirty', 'Forty', 'Fifty', 'Sixty', 'Seventy', 'Eighty', 'Ninety',
 ];
 
 function numberToWordsSmall(n: number): string {
   if (n === 0) return '';
-  if (n < 20) return ones[n];
+  if (n < 20)  return ones[n];
   if (n < 100) return tens[Math.floor(n / 10)] + (n % 10 !== 0 ? ' ' + ones[n % 10] : '');
   return ones[Math.floor(n / 100)] + ' Hundred' + (n % 100 !== 0 ? ' ' + numberToWordsSmall(n % 100) : '');
 }
 
+/**
+ * Convert a numeric INR amount to words (Indian numbering system).
+ *
+ * Supports Crore, Lakh, Thousand, and Paise.
+ * Example: 123456.50 → "One Lakh Twenty Three Thousand Four Hundred Fifty Six Rupees and Fifty Paise Only"
+ *
+ * @param amount  Amount in rupees (may include paise as decimals)
+ * @returns       Words string, always ending in "Only"
+ */
 export function amountToWords(amount: number): string {
   if (isNaN(amount) || amount < 0) return '';
   const rounded = Math.round(amount * 100) / 100;
-  const rupees = Math.floor(rounded);
-  const paise = Math.round((rounded - rupees) * 100);
+  const rupees  = Math.floor(rounded);
+  const paise   = Math.round((rounded - rupees) * 100);
 
   if (rupees === 0 && paise === 0) return 'Zero Rupees Only';
 
   let words = '';
 
   if (rupees > 0) {
-    const crore = Math.floor(rupees / 10000000);
-    const lakh = Math.floor((rupees % 10000000) / 100000);
+    const crore    = Math.floor(rupees / 10000000);
+    const lakh     = Math.floor((rupees % 10000000) / 100000);
     const thousand = Math.floor((rupees % 100000) / 1000);
     const remainder = rupees % 1000;
 
-    if (crore > 0) words += numberToWordsSmall(crore) + ' Crore ';
-    if (lakh > 0) words += numberToWordsSmall(lakh) + ' Lakh ';
+    if (crore    > 0) words += numberToWordsSmall(crore)    + ' Crore ';
+    if (lakh     > 0) words += numberToWordsSmall(lakh)     + ' Lakh ';
     if (thousand > 0) words += numberToWordsSmall(thousand) + ' Thousand ';
     if (remainder > 0) words += numberToWordsSmall(remainder) + ' ';
     words += 'Rupees';
