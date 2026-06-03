@@ -6,7 +6,7 @@ import type { SchoolSettings } from '@/types';
 import { Button, Input, Select, AssetImage } from '@/components/ui';
 import { Save, Upload, X, Shield, RefreshCw, Smartphone, Download } from 'lucide-react';
 import { createBackup, restoreBackup } from '@/lib/backup';
-import { checkForUpdates } from '@/lib/updater';
+import { checkForUpdates, on, off } from '@/lib/updater';
 import { toast } from 'sonner';
 
 export default function SettingsPage() {
@@ -60,8 +60,56 @@ export default function SettingsPage() {
       const current = prev.receipt_watermark_settings ? JSON.parse(prev.receipt_watermark_settings) : {};
       return { ...prev, receipt_watermark_settings: JSON.stringify({ ...current, [field]: value }) };
     });
-  };
+  };  const handleCheckForUpdates = async () => {
+    const toastId = toast.loading('Checking for updates...');
+    let isCompleted = false;
 
+    const timeout = setTimeout(() => {
+      if (!isCompleted) {
+        toast.error('Unable to check for updates. Please verify internet connection or update configuration.', { id: toastId });
+        cleanup();
+      }
+    }, 10000);
+    
+    const cleanup = () => {
+      isCompleted = true;
+      clearTimeout(timeout);
+      off('update-available', handleAvailable);
+      off('update-not-available', handleNotAvailable);
+      off('error', handleError);
+    };
+
+    const handleAvailable = (e: any, info: any) => {
+      toast.success(`Update available! Downloading in background...`, { id: toastId });
+      cleanup();
+    };
+    const handleNotAvailable = () => {
+      toast.info('You are already running the latest version.', { id: toastId });
+      cleanup();
+    };
+    const handleError = (e: any, err: any) => {
+      toast.error(`Unable to check for updates: ${err?.message || 'Network error'}`, { id: toastId });
+      cleanup();
+    };
+    
+    on('update-available', handleAvailable);
+    on('update-not-available', handleNotAvailable);
+    on('error', handleError);
+    
+    try {
+      const res = await checkForUpdates();
+      if (res?.status === 'dev-mode') {
+        toast.info('Update check disabled in development mode.', { id: toastId });
+        cleanup();
+      } else if (res?.status === 'error') {
+        toast.error(`Unable to check for updates: ${res.message || 'Unknown error'}`, { id: toastId });
+        cleanup();
+      }
+    } catch (e: any) {
+      toast.error(`Unable to check for updates: ${e.message || 'Unknown error'}`, { id: toastId });
+      cleanup();
+    }
+  };
   const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
     setIsSaving(true);
@@ -460,7 +508,7 @@ export default function SettingsPage() {
               </div>
 
               <div className="pt-4 border-t border-gray-100 dark:border-slate-800">
-                <Button variant="outline" onClick={() => checkForUpdates()} className="w-full justify-start">
+                <Button variant="outline" onClick={handleCheckForUpdates} className="w-full justify-start">
                   Check for Updates
                 </Button>
               </div>

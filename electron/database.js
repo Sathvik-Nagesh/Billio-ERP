@@ -309,7 +309,7 @@ export function generateInstallmentsForClass(classId, year) {
   try {
     const tx = db.transaction(() => {
     // 1. Get all students in the class for the academic year
-    const students = db.prepare('SELECT id, concession_amount FROM students WHERE class_id = ? AND academic_year = ? AND status = "active"').all(classId, year);
+    const students = db.prepare("SELECT id, concession_amount FROM students WHERE class_id = ? AND academic_year = ? AND status = 'active'").all(classId, year);
     if (students.length === 0) return 0;
 
     // 2. Get all fee structures and their plans for this class and year
@@ -436,6 +436,34 @@ export function getInvoiceItems(invoiceId) {
 export function createInvoice(invoice, items) {
   const db = getDb();
   const tx = db.transaction(() => {
+    // 1. Check and generate receipt number if not provided
+    if (!invoice.receipt_number) {
+      const nextNum = getNextReceiptNumber(invoice.academic_year);
+      const settings = getSchoolSettings();
+      // Generate formatted receipt number
+      const parts = [];
+      if (settings.receipt_prefix) {
+        parts.push(settings.receipt_prefix);
+      }
+      if (settings.receipt_year_format !== 'NONE' && invoice.academic_year) {
+        const [startYear, endYear] = invoice.academic_year.split('-');
+        if (settings.receipt_year_format === 'FY' && startYear && endYear) {
+          parts.push(`${startYear.slice(2)}${endYear}`);
+        } else if (settings.receipt_year_format === 'YYYY' && startYear) {
+          parts.push(startYear);
+        } else if (settings.receipt_year_format === 'YY' && startYear) {
+          parts.push(startYear.slice(2));
+        }
+      }
+      const paddedNumber = String(nextNum).padStart(settings.receipt_padding || 4, '0');
+      parts.push(paddedNumber);
+      invoice.receipt_number = parts.join(settings.receipt_separator || '/');
+    }
+
+    if (!invoice.receipt_number) {
+      throw new Error("Receipt number generation failed");
+    }
+
     const cols = Object.keys(invoice).join(', ');
     const placeholders = Object.keys(invoice).map(k => `@${k}`).join(', ');
     const result = db.prepare(`INSERT INTO fee_invoices (${cols}) VALUES (${placeholders})`).run(invoice);
@@ -670,7 +698,42 @@ export function getDefaulters(academicYear, filter = 'all') {
   }
   
   sql += ' ORDER BY si.due_date ASC, c.sort_order ASC';
-  return getDb().prepare(sql).all(...params);
+  const rows = getDb().prepare(sql).all(...params);
+
+  // Group by student_id
+  const studentMap = {};
+  for (const row of rows) {
+    if (!studentMap[row.student_id]) {
+      studentMap[row.student_id] = {
+        id: row.student_id,
+        student_name: row.student_name,
+        admission_number: row.admission_number,
+        parent_mobile: row.parent_mobile,
+        parent_whatsapp: row.parent_whatsapp,
+        class_name: row.class_name,
+        section_name: row.section_name,
+        balance_due: 0,
+        due_date: row.due_date,
+        items: []
+      };
+    }
+    
+    studentMap[row.student_id].balance_due += row.balance_due;
+    studentMap[row.student_id].items.push({
+      id: row.id,
+      category_name: row.category_name,
+      term_name: row.term_name,
+      balance_due: row.balance_due,
+      due_date: row.due_date
+    });
+
+    // Use earliest due date for sorting/display
+    if (row.due_date && (!studentMap[row.student_id].due_date || row.due_date < studentMap[row.student_id].due_date)) {
+      studentMap[row.student_id].due_date = row.due_date;
+    }
+  }
+
+  return Object.values(studentMap);
 }
 
 export function getClassWiseCollection(academicYear) {

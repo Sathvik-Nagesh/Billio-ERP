@@ -30,6 +30,7 @@ export default function ReminderCenterPage() {
   const [selectedTemplate, setSelectedTemplate] = useState<number>(1);
   const [selectedStudents, setSelectedStudents] = useState<Set<number>>(new Set());
   const [sendingStatus, setSendingStatus] = useState<'idle' | 'sending' | 'done'>('idle');
+  const [expandedRows, setExpandedRows] = useState<Set<number>>(new Set());
 
   useEffect(() => {
     loadData();
@@ -85,11 +86,15 @@ export default function ReminderCenterPage() {
       return;
     }
 
+    const parentNameStr = studentInstallment.parent_name && studentInstallment.parent_name.trim() !== ''
+      ? studentInstallment.parent_name.trim()
+      : 'Parent/Guardian';
+
     const message = formatWhatsAppReminder(template, {
       student_name: studentInstallment.student_name,
-      parent_name: studentInstallment.parent_name || studentInstallment.parent_mobile,
+      parent_name: parentNameStr,
       amount: studentInstallment.balance_due.toString(),
-      due_date: studentInstallment.due_date ? format(new Date(studentInstallment.due_date), 'dd MMM yyyy') : 'N/A',
+      due_date: studentInstallment.due_date ? format(new Date(studentInstallment.due_date), 'dd-MMM-yyyy') : 'Due Date Not Assigned',
       school_name: school?.name || 'School',
       class: `${studentInstallment.class_name || ''} ${studentInstallment.section_name || ''}`,
       receipt_number: 'N/A'
@@ -256,64 +261,111 @@ export default function ReminderCenterPage() {
                   {filteredDefaulters.map(d => {
                     const isOverdue = d.due_date && d.due_date < today;
                     const isSelected = selectedStudents.has(d.id);
+                    const isExpanded = expandedRows.has(d.id);
+                    
                     return (
-                      <tr
-                        key={d.id}
-                        className={`transition-colors ${
-                          isSelected
-                            ? 'bg-blue-50/50 dark:bg-blue-500/5'
-                            : 'hover:bg-gray-50 dark:hover:bg-slate-800/40'
-                        }`}
-                      >
-                        <td className="px-4 py-3 text-center">
-                          <input
-                            type="checkbox"
-                            className="rounded border-gray-300 dark:border-slate-600 text-blue-600 cursor-pointer"
-                            checked={isSelected}
-                            onChange={() => toggleSelect(d.id)}
-                          />
-                        </td>
-                        <td className="px-4 py-3">
-                          <p className="font-semibold text-gray-900 dark:text-white">{d.student_name}</p>
-                          <p className="text-xs text-gray-500 dark:text-slate-400">
-                            {d.admission_number}
-                            {d.parent_mobile && <span className="ml-2 inline-flex items-center gap-0.5"><Phone size={10} />{d.parent_mobile}</span>}
-                          </p>
-                        </td>
-                        <td className="px-4 py-3 text-gray-600 dark:text-slate-400">
-                          {d.class_name} {d.section_name}
-                        </td>
-                        <td className="px-4 py-3 text-right">
-                          <span className="font-bold text-red-600 dark:text-red-400">{formatINR(d.balance_due)}</span>
-                        </td>
-                        <td className="px-4 py-3">
-                          {d.due_date ? (
-                            <span className={`text-xs px-2 py-1 rounded-full font-medium ${
-                              isOverdue
-                                ? 'bg-red-100 dark:bg-red-500/15 text-red-700 dark:text-red-400'
-                                : 'bg-blue-100 dark:bg-blue-500/15 text-blue-700 dark:text-blue-400'
-                            }`}>
-                              {format(new Date(d.due_date), 'dd MMM')}
-                              {isOverdue && ' ⚠'}
-                            </span>
-                          ) : (
-                            <span className="text-xs text-gray-400 dark:text-slate-500">N/A</span>
-                          )}
-                        </td>
-                        <td className="px-4 py-3 text-right">
-                          <Button
-                            size="sm"
-                            variant="ghost"
-                            className="text-green-600 dark:text-green-400 hover:bg-green-50 dark:hover:bg-green-500/10 hover:text-green-700 dark:hover:text-green-300"
-                            disabled={!d.parent_whatsapp}
-                            onClick={() => sendReminder(d)}
-                            title={!d.parent_whatsapp ? 'No WhatsApp number' : 'Send reminder'}
-                          >
-                            <MessageCircle size={15} className="mr-1" />
-                            Send
-                          </Button>
-                        </td>
-                      </tr>
+                      <React.Fragment key={d.id}>
+                        <tr
+                          className={`transition-colors ${
+                            isSelected
+                              ? 'bg-blue-50/50 dark:bg-blue-500/5'
+                              : 'hover:bg-gray-50 dark:hover:bg-slate-800/40'
+                          }`}
+                        >
+                          <td className="px-4 py-3 text-center">
+                            <input
+                              type="checkbox"
+                              className="rounded border-gray-300 dark:border-slate-600 text-blue-600 cursor-pointer"
+                              checked={isSelected}
+                              onChange={() => toggleSelect(d.id)}
+                            />
+                          </td>
+                          <td className="px-4 py-3">
+                            <div className="flex items-center gap-2">
+                              <button 
+                                onClick={() => {
+                                  const next = new Set(expandedRows);
+                                  if (next.has(d.id)) next.delete(d.id);
+                                  else next.add(d.id);
+                                  setExpandedRows(next);
+                                }}
+                                className="text-gray-400 hover:text-gray-600 font-mono text-xs w-4 h-4 flex items-center justify-center border rounded border-gray-200 dark:border-slate-700 bg-gray-50 dark:bg-slate-800"
+                              >
+                                {isExpanded ? '−' : '+'}
+                              </button>
+                              <div>
+                                <p className="font-semibold text-gray-900 dark:text-white">{d.student_name}</p>
+                                <p className="text-xs text-gray-500 dark:text-slate-400">
+                                  {d.admission_number}
+                                  {d.parent_mobile && <span className="ml-2 inline-flex items-center gap-0.5"><Phone size={10} />{d.parent_mobile}</span>}
+                                </p>
+                              </div>
+                            </div>
+                          </td>
+                          <td className="px-4 py-3 text-gray-600 dark:text-slate-400">
+                            {d.class_name} {d.section_name}
+                          </td>
+                          <td className="px-4 py-3 text-right">
+                            <span className="font-bold text-red-600 dark:text-red-400">{formatINR(d.balance_due)}</span>
+                          </td>
+                          <td className="px-4 py-3">
+                            {d.due_date ? (
+                              <span className={`text-xs px-2 py-1 rounded-full font-medium ${
+                                isOverdue
+                                  ? 'bg-red-100 dark:bg-red-500/15 text-red-700 dark:text-red-400'
+                                  : 'bg-blue-100 dark:bg-blue-500/15 text-blue-700 dark:text-blue-400'
+                              }`}>
+                                {format(new Date(d.due_date), 'dd MMM')}
+                                {isOverdue && ' ⚠'}
+                              </span>
+                            ) : (
+                              <span className="text-xs text-gray-400 dark:text-slate-500">N/A</span>
+                            )}
+                          </td>
+                          <td className="px-4 py-3 text-right">
+                            <Button
+                              size="sm"
+                              variant="ghost"
+                              className="text-green-600 dark:text-green-400 hover:bg-green-50 dark:hover:bg-green-500/10 hover:text-green-700 dark:hover:text-green-300"
+                              disabled={!d.parent_whatsapp}
+                              onClick={() => sendReminder(d)}
+                              title={!d.parent_whatsapp ? 'No WhatsApp number' : 'Send reminder'}
+                            >
+                              <MessageCircle size={15} className="mr-1" />
+                              Send
+                            </Button>
+                          </td>
+                        </tr>
+                        {isExpanded && (
+                          <tr className="bg-gray-50/50 dark:bg-slate-900/40">
+                            <td></td>
+                            <td colSpan={5} className="px-6 py-3">
+                              <div className="border border-gray-100 dark:border-slate-800 rounded-lg overflow-hidden bg-white dark:bg-slate-900">
+                                <table className="w-full text-xs text-left">
+                                  <thead className="bg-gray-50 dark:bg-slate-800 text-gray-500 dark:text-slate-400 uppercase tracking-wider font-semibold">
+                                    <tr>
+                                      <th className="px-3 py-2">Fee Head / Category</th>
+                                      <th className="px-3 py-2">Term Name</th>
+                                      <th className="px-3 py-2 text-right">Balance Due</th>
+                                      <th className="px-3 py-2">Due Date</th>
+                                    </tr>
+                                  </thead>
+                                  <tbody className="divide-y divide-gray-100 dark:divide-slate-800 text-gray-700 dark:text-slate-300">
+                                    {d.items.map((item: any) => (
+                                      <tr key={item.id}>
+                                        <td className="px-3 py-2 font-medium">{item.category_name}</td>
+                                        <td className="px-3 py-2">{item.term_name}</td>
+                                        <td className="px-3 py-2 text-right font-semibold text-red-600 dark:text-red-400">{formatINR(item.balance_due)}</td>
+                                        <td className="px-3 py-2">{item.due_date ? format(new Date(item.due_date), 'dd MMM yyyy') : 'N/A'}</td>
+                                      </tr>
+                                    ))}
+                                  </tbody>
+                                </table>
+                              </div>
+                            </td>
+                          </tr>
+                        )}
+                      </React.Fragment>
                     );
                   })}
                 </tbody>

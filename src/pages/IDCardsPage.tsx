@@ -162,35 +162,38 @@ export default function IDCardsPage() {
   const handleExportPDF = async () => {
     if (selectedStudents.size === 0) return;
     setIsExporting(true);
+    const toastId = toast.loading('Generating PDF...');
     
     try {
       const element = document.getElementById('print-container');
-      if (!element) return;
+      if (!element) throw new Error('Could not find print container');
       
       const opt = {
         margin: 10,
-        filename: `id-cards-${classId}.pdf`,
+        filename: `ID_Cards_Class_${classId}.pdf`,
         image: { type: 'jpeg' as const, quality: 0.98 },
-        html2canvas: { scale: 2, useCORS: true },
-        jsPDF: { unit: 'mm', format: 'a4', orientation: 'portrait' as const }
+        html2canvas: { scale: 2, useCORS: true, logging: false },
+        jsPDF: { unit: 'mm', format: 'a4', orientation: (config.orientation === 'landscape' ? 'landscape' : 'portrait') as 'landscape' | 'portrait' }
       };
       
       await html2pdf().from(element).set(opt).save();
-      toast.success('PDF exported successfully');
+      toast.success('PDF exported successfully', { id: toastId });
     } catch (err: any) {
       console.error('PDF export failed:', err);
-      toast.error(`Failed to export PDF: ${err.message || 'Unknown error'}`);
+      toast.error(`Failed to export PDF: ${err.message || 'Unknown error'}`, { id: toastId });
     } finally {
       setIsExporting(false);
     }
   };
 
-  const handleExportImages = async () => {
+  const exportSingleImage = async (format: 'png' | 'jpeg') => {
     if (selectedStudents.size === 0) return;
     setIsExporting(true);
+    const toastId = toast.loading(`Generating ${format.toUpperCase()} images...`);
     
     try {
       const zip = new JSZip();
+      let count = 0;
       
       for (const studentId of Array.from(selectedStudents)) {
         const student = students.find(s => s.id === studentId);
@@ -199,32 +202,59 @@ export default function IDCardsPage() {
         if (cardSide === 'front' || cardSide === 'both') {
           const frontEl = document.getElementById(`card-front-${studentId}`);
           if (frontEl) {
-            const canvas = await html2canvas(frontEl, { scale: 3, useCORS: true });
-            const data = canvas.toDataURL('image/jpeg', 0.9).split(',')[1];
-            zip.file(`${student.admission_number}_Front.jpg`, data, { base64: true });
+            const canvas = await html2canvas(frontEl, { scale: 3, useCORS: true, logging: false });
+            if (selectedStudents.size === 1) {
+              const dataUrl = canvas.toDataURL(`image/${format}`, 1.0);
+              saveAs(dataUrl, `${student.admission_number}_Front.${format}`);
+              count++;
+            } else {
+              const data = canvas.toDataURL(`image/${format}`, 1.0).split(',')[1];
+              zip.file(`${student.admission_number}_Front.${format}`, data, { base64: true });
+              count++;
+            }
           }
         }
         
         if (cardSide === 'back' || cardSide === 'both') {
           const backEl = document.getElementById(`card-back-${studentId}`);
           if (backEl) {
-            const canvas = await html2canvas(backEl, { scale: 3, useCORS: true });
-            const data = canvas.toDataURL('image/jpeg', 0.9).split(',')[1];
-            zip.file(`${student.admission_number}_Back.jpg`, data, { base64: true });
+            const canvas = await html2canvas(backEl, { scale: 3, useCORS: true, logging: false });
+            if (selectedStudents.size === 1) {
+              const dataUrl = canvas.toDataURL(`image/${format}`, 1.0);
+              saveAs(dataUrl, `${student.admission_number}_Back.${format}`);
+              count++;
+            } else {
+              const data = canvas.toDataURL(`image/${format}`, 1.0).split(',')[1];
+              zip.file(`${student.admission_number}_Back.${format}`, data, { base64: true });
+              count++;
+            }
           }
         }
       }
       
-      const blob = await zip.generateAsync({ type: 'blob' });
-      saveAs(blob, `ID_Cards_Class_${classId}.zip`);
-      toast.success('Images exported successfully');
+      if (selectedStudents.size > 1 && count > 0) {
+        const blob = await zip.generateAsync({ type: 'blob' });
+        saveAs(blob, `ID_Cards_${format.toUpperCase()}.zip`);
+      }
+      
+      if (count > 0) {
+        toast.success(`${format.toUpperCase()} exported successfully`, { id: toastId });
+      } else {
+        throw new Error('No images could be generated');
+      }
     } catch (err: any) {
       console.error('Image export failed:', err);
-      toast.error(`Failed to export images: ${err.message || 'Unknown error'}`);
+      toast.error(`Failed to export ${format.toUpperCase()}: ${err.message || 'Unknown error'}`, { id: toastId });
     } finally {
       setIsExporting(false);
     }
   };
+
+  const handleExportImages = async () => {
+    return exportSingleImage('jpeg'); // Default bulk ZIP behavior
+  };
+
+  // replaced above
 
   if (!school) return <div>Loading...</div>;
 
@@ -277,12 +307,18 @@ export default function IDCardsPage() {
               {isExporting ? <RefreshCw size={18} className="mr-2 animate-spin" /> : <Download size={18} className="mr-2" />}
               Export <ChevronDown size={14} className="ml-1" />
             </Button>
-            <div className="absolute right-0 mt-2 w-48 bg-white dark:bg-slate-800 rounded-xl shadow-xl border border-gray-200 dark:border-slate-700 opacity-0 invisible group-hover:opacity-100 group-hover:visible transition-all z-50 overflow-hidden">
+            <div className="absolute right-0 mt-2 w-56 bg-white dark:bg-slate-800 rounded-xl shadow-xl border border-gray-200 dark:border-slate-700 opacity-0 invisible group-hover:opacity-100 group-hover:visible transition-all z-50 overflow-hidden">
+              <button onClick={() => exportSingleImage('png')} className="w-full text-left px-4 py-3 hover:bg-gray-50 dark:hover:bg-slate-700 text-sm flex items-center border-b border-gray-100 dark:border-slate-700">
+                <LayoutTemplate size={16} className="mr-2 text-blue-500" /> Export as PNG
+              </button>
+              <button onClick={() => exportSingleImage('jpeg')} className="w-full text-left px-4 py-3 hover:bg-gray-50 dark:hover:bg-slate-700 text-sm flex items-center border-b border-gray-100 dark:border-slate-700">
+                <LayoutTemplate size={16} className="mr-2 text-emerald-500" /> Export as JPEG
+              </button>
               <button onClick={handleExportPDF} className="w-full text-left px-4 py-3 hover:bg-gray-50 dark:hover:bg-slate-700 text-sm flex items-center border-b border-gray-100 dark:border-slate-700">
-                <FileText size={16} className="mr-2 text-red-500" /> Print-Ready PDF
+                <FileText size={16} className="mr-2 text-red-500" /> Export as PDF
               </button>
               <button onClick={handleExportImages} className="w-full text-left px-4 py-3 hover:bg-gray-50 dark:hover:bg-slate-700 text-sm flex items-center">
-                <LayoutTemplate size={16} className="mr-2 text-emerald-500" /> High-Res Images (ZIP)
+                <Download size={16} className="mr-2 text-purple-500" /> Bulk ZIP Export
               </button>
             </div>
           </div>
@@ -359,7 +395,7 @@ export default function IDCardsPage() {
             {students.filter(s => selectedStudents.has(s.id)).map(student => (
               <React.Fragment key={student.id}>
                 {(cardSide === 'front' || cardSide === 'both') && (
-                  <div id={`card-front-${student.id}`} className="print:break-inside-avoid shadow-lg rounded-xl overflow-hidden transition-transform hover:scale-[1.02]">
+                  <div id={`card-front-${student.id}`} className="print:break-inside-avoid shadow-lg rounded-xl overflow-hidden">
                     <TemplateComponent
                       student={student}
                       school={school}
@@ -370,7 +406,7 @@ export default function IDCardsPage() {
                   </div>
                 )}
                 {(cardSide === 'back' || cardSide === 'both') && (
-                  <div id={`card-back-${student.id}`} className="print:break-inside-avoid shadow-lg rounded-xl overflow-hidden transition-transform hover:scale-[1.02]">
+                  <div id={`card-back-${student.id}`} className="print:break-inside-avoid shadow-lg rounded-xl overflow-hidden">
                     <TemplateComponent
                       student={student}
                       school={school}

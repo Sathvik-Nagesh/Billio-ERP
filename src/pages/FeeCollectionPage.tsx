@@ -246,13 +246,19 @@ export default function FeeCollectionPage() {
                         <Input 
                           type="number" 
                           min="0"
+                          max={store.netAmount}
                           value={store.paymentAmount} 
-                          onChange={(e) => store.setPaymentAmount(e.target.value ? Number(e.target.value) : '')}
-                          className="font-bold text-lg text-blue-600 dark:text-blue-400 border-blue-200 dark:border-blue-800"
+                          onChange={(e) => {
+                            const val = e.target.value ? Number(e.target.value) : '';
+                            store.setPaymentAmount(val);
+                          }}
+                          className={`font-bold text-lg border-blue-200 dark:border-blue-800 ${Number(store.paymentAmount) > store.netAmount ? 'text-red-600 border-red-300 focus:ring-red-500' : 'text-blue-600 dark:text-blue-400'}`}
                         />
-                        {store.balanceDue > 0 && (
+                        {Number(store.paymentAmount) > store.netAmount ? (
+                          <p className="text-xs text-red-600 font-semibold mt-1">Amount cannot exceed outstanding balance.</p>
+                        ) : store.balanceDue > 0 ? (
                           <p className="text-xs text-red-500 font-medium mt-1">Balance: {formatINR(store.balanceDue)}</p>
-                        )}
+                        ) : null}
                       </div>
                       <div>
                         <label className="block text-xs font-medium text-gray-600 dark:text-slate-400 mb-1">Payment Mode</label>
@@ -289,7 +295,7 @@ export default function FeeCollectionPage() {
 
                   <Button 
                     onClick={handleGenerate} 
-                    disabled={isGenerating || (Number(store.paymentAmount) || 0) < 0}
+                    disabled={isGenerating || (Number(store.paymentAmount) || 0) < 0 || (Number(store.paymentAmount) || 0) > store.netAmount}
                     className="w-full mt-6 bg-blue-600 hover:bg-blue-700 h-12 text-lg font-bold shadow-lg shadow-blue-500/30"
                   >
                     {isGenerating ? 'Generating...' : `Generate Receipt for ${formatINR(Number(store.paymentAmount) || 0)}`}

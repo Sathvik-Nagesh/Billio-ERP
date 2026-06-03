@@ -9,10 +9,11 @@ export function MinimalTemplate({ student, school, config, qrCodeUrl, side }: ID
 
   const cardStyle = {
     fontFamily: config.fontFamily || 'sans-serif',
-    borderColor: config.accentColor,
-    backgroundColor: config.primaryColor,
+    borderColor: config.showCardBorder ? (config.cardBorderColor || config.accentColor) : 'transparent',
+    backgroundColor: config.cardBgColor || config.primaryColor,
     boxShadow: config.showShadow ? '0 10px 25px -5px rgba(0,0,0,0.1)' : 'none',
     borderWidth: config.showBorder ? '1px' : '0',
+    borderStyle: 'solid',
     color: config.textColor,
   };
 
@@ -22,18 +23,18 @@ export function MinimalTemplate({ student, school, config, qrCodeUrl, side }: ID
   if (side === 'front') {
     return (
       <div id={`card-front-${student.id}`} className={containerClass} style={{ ...cardStyle, breakInside: 'avoid' }}>
-        <div className="absolute inset-0 z-0 bg-white" style={{ opacity: 1 - bgOpacity, backgroundColor: '#fff' }}></div>
+        <div className="absolute inset-0 z-0" style={{ opacity: 1 - bgOpacity, backgroundColor: config.cardBgColor || '#fff' }}></div>
         <WatermarkLayer config={config} school={school} className="w-full h-full opacity-50 grayscale" />
         
         {/* Header */}
-        <div className="border-b p-2 flex items-center justify-between shrink-0 relative z-10" style={{ borderColor: config.accentColor }}>
+        <div className="border-b p-2 flex items-center justify-between shrink-0 relative z-10" style={{ borderColor: config.accentColor, backgroundColor: config.headerBgColor || 'transparent' }}>
           <div className="flex items-center gap-2 flex-1 min-w-0">
             {config.showLogo && school?.logo && <AssetImage src={school.logo} alt="Logo" className="object-contain" style={{ width: config.logoSize === 'sm' ? 20 : config.logoSize === 'lg' ? 36 : config.logoSize === 'xl' ? 44 : 24, height: 'auto' }} />}
             <div className="flex-1 min-w-0">
               <AutoFitText 
                 text={school?.name || 'School Name'} 
-                className={`font-black uppercase tracking-tighter w-full ${isLandscape ? 'text-[13px]' : 'text-[11px] leading-tight'}`}
-                style={{ color: config.textColor }}
+                className={`uppercase tracking-tighter w-full ${isLandscape ? 'text-[13px]' : 'text-[11px] leading-tight'}`}
+                style={{ color: config.headerTextColor || config.textColor, fontWeight: config.fontWeight || '900' }}
               />
               <div className="text-[6px] tracking-widest uppercase" style={{ color: config.accentColor, opacity: 0.8 }}>Identity Card</div>
             </div>
@@ -53,7 +54,7 @@ export function MinimalTemplate({ student, school, config, qrCodeUrl, side }: ID
           )}
 
           <div className={`flex-1 min-w-0 ${isLandscape ? 'text-left' : 'text-center px-2 w-full'}`}>
-            <AutoFitText text={student.name} className="font-bold text-[14px] tracking-tight mb-2" style={{ color: config.textColor }} />
+            <AutoFitText text={student.name} className="text-[14px] tracking-tight mb-2" style={{ color: config.textColor, fontWeight: config.fontWeight || 'bold' }} />
             
             <table className={`text-[9px] text-left w-full mx-auto`}>
               <tbody>
@@ -109,13 +110,13 @@ export function MinimalTemplate({ student, school, config, qrCodeUrl, side }: ID
   // Back Side
   return (
     <div id={`card-back-${student.id}`} className={containerClass} style={{ ...cardStyle, breakInside: 'avoid' }}>
-      <div className="absolute inset-0 z-0 bg-white" style={{ opacity: 1 - bgOpacity, backgroundColor: '#fff' }}></div>
+      <div className="absolute inset-0 z-0" style={{ opacity: 1 - bgOpacity, backgroundColor: config.cardBgColor || '#fff' }}></div>
       <WatermarkLayer config={config} school={school} className="w-full h-full opacity-50 grayscale" />
 
       <div className={`flex-1 flex flex-col relative z-10 ${isLandscape ? 'p-4' : 'p-3'}`}>
         
         <div className="border-b pb-1 mb-2" style={{ borderColor: config.accentColor }}>
-          <h4 className="font-bold uppercase tracking-widest text-[8px]" style={{ color: config.textColor }}>Terms of Use</h4>
+          <h4 className="uppercase tracking-widest text-[8px]" style={{ color: config.headerTextColor || config.textColor, fontWeight: config.fontWeight || 'bold' }}>Terms of Use</h4>
         </div>
 
         <ul className="text-[8px] list-none space-y-1 mb-2 flex-1" style={{ color: config.textColor }}>

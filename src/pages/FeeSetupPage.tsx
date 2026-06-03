@@ -261,7 +261,10 @@ export default function FeeSetupPage() {
                                     value={cellAmount === 0 ? '' : cellAmount} 
                                     onChange={(e) => setCellAmount(e.target.value ? Number(e.target.value) : 0)} 
                                     onFocus={(e) => e.target.select()}
-                                    onKeyDown={(e) => { if (e.key === 'Enter') saveCell(); }}
+                                    onKeyDown={(e) => { 
+                                      if (e.key === 'ArrowUp' || e.key === 'ArrowDown') e.preventDefault();
+                                      if (e.key === 'Enter') saveCell(); 
+                                    }}
                                     className="font-bold text-lg" 
                                     autoFocus 
                                   />
@@ -286,6 +289,10 @@ export default function FeeSetupPage() {
                                               value={inst.amount === 0 ? '' : inst.amount} 
                                               onChange={(e) => updateInstallment(idx, 'amount', e.target.value ? Number(e.target.value) : 0)} 
                                               onFocus={(e) => e.target.select()}
+                                              onKeyDown={(e) => {
+                                                if (e.key === 'ArrowUp' || e.key === 'ArrowDown') e.preventDefault();
+                                                if (e.key === 'Enter') saveCell();
+                                              }}
                                               className="w-1/2 text-xs p-1.5 border rounded dark:bg-slate-800 dark:border-slate-600" 
                                             />
                                             <input type="date" value={inst.due_date || ''} onChange={(e) => updateInstallment(idx, 'due_date', e.target.value)} className="w-1/2 text-xs p-1.5 border rounded dark:bg-slate-800 dark:border-slate-600" />
@@ -297,15 +304,17 @@ export default function FeeSetupPage() {
                                   )}
                                 </div>
                                 
-                                <div className="mt-auto pt-3 border-t border-gray-200 dark:border-slate-700 flex justify-end">
-                                  <Button size="sm" onClick={saveCell} className="bg-blue-600 w-full"><Save size={14} className="mr-2" /> Save</Button>
+                                <div className="mt-auto pt-2 flex items-center justify-center text-gray-400 dark:text-slate-500 text-[10px] uppercase font-bold tracking-wider">
+                                  <Save size={12} className="mr-1" /> Auto-saves on Enter or Blur
                                 </div>
                               </div>
                             ) : (
-                              <div 
-                                onClick={() => openCell(cls.id, cat.id)}
-                                className="w-full h-full min-h-[48px] px-4 py-3 flex items-center justify-center cursor-pointer group/cell hover:bg-blue-50/50 dark:hover:bg-blue-900/20 transition-colors"
-                              >
+                                <div 
+                                  onClick={() => openCell(cls.id, cat.id)}
+                                  onFocus={() => openCell(cls.id, cat.id)}
+                                  tabIndex={0}
+                                  className="w-full h-full min-h-[48px] px-4 py-3 flex items-center justify-center cursor-pointer group/cell hover:bg-blue-50/50 dark:hover:bg-blue-900/20 focus:bg-blue-50/50 focus:outline-none transition-colors"
+                                >
                                 {struct ? (
                                   <span className="font-medium text-gray-900 dark:text-white">{struct.amount > 0 ? `₹${struct.amount}` : '-'}</span>
                                 ) : (

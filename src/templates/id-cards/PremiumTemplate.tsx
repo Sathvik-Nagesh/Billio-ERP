@@ -9,11 +9,12 @@ export function PremiumTemplate({ student, school, config, qrCodeUrl, side }: ID
 
   const cardStyle = {
     fontFamily: config.fontFamily || 'sans-serif',
-    backgroundColor: config.primaryColor, // Dark background
+    backgroundColor: config.cardBgColor || config.primaryColor, // Dark background
     color: config.textColor, // Light text for dark bg
-    borderColor: config.accentColor,
+    borderColor: config.showCardBorder ? (config.cardBorderColor || config.accentColor) : 'transparent',
     boxShadow: config.showShadow ? '0 10px 25px -5px rgba(0,0,0,0.5)' : 'none',
     borderWidth: config.showBorder ? '1px' : '0',
+    borderStyle: 'solid',
   };
 
   const bgOpacity = config.bgOpacity !== undefined ? config.bgOpacity : 1;
@@ -22,21 +23,21 @@ export function PremiumTemplate({ student, school, config, qrCodeUrl, side }: ID
   if (side === 'front') {
     return (
       <div id={`card-front-${student.id}`} className={containerClass} style={{ ...cardStyle, breakInside: 'avoid' }}>
-        <div className="absolute inset-0 z-0 bg-slate-900" style={{ opacity: 1 - bgOpacity, backgroundColor: config.primaryColor }}></div>
+        <div className="absolute inset-0 z-0" style={{ opacity: 1 - bgOpacity, backgroundColor: config.cardBgColor || config.primaryColor }}></div>
         {/* Abstract Background Design */}
         <div className="absolute top-0 right-0 w-32 h-32 rounded-full blur-3xl opacity-20 transform translate-x-10 -translate-y-10 z-0" style={{ backgroundColor: config.accentColor }} />
         <div className="absolute bottom-0 left-0 w-32 h-32 bg-blue-500 rounded-full blur-3xl opacity-20 transform -translate-x-10 translate-y-10 z-0" style={{ backgroundColor: config.textColor }} />
         <WatermarkLayer config={config} school={school} className="w-full h-full opacity-30" />
 
         {/* Header */}
-        <div className="p-3 text-center flex flex-col items-center shrink-0 relative z-10 border-b" style={{ borderColor: 'rgba(255,255,255,0.1)' }}>
+        <div className="p-3 text-center flex flex-col items-center shrink-0 relative z-10 border-b" style={{ borderColor: 'rgba(255,255,255,0.1)', backgroundColor: config.headerBgColor || 'transparent' }}>
           <div className="flex items-center justify-center gap-2 w-full">
             {config.showLogo && school?.logo && <AssetImage src={school.logo} alt="Logo" className="bg-white/10 p-0.5 rounded-md backdrop-blur-sm object-contain" style={{ width: config.logoSize === 'sm' ? 20 : config.logoSize === 'lg' ? 36 : config.logoSize === 'xl' ? 44 : 28, height: 'auto' }} />}
             <div className="flex-1 min-w-0">
               <AutoFitText 
                 text={school?.name || 'School Name'} 
-                className={`font-bold tracking-widest uppercase leading-tight w-full ${isLandscape ? 'text-[11px]' : 'text-[9px]'}`}
-                style={{ color: config.accentColor }}
+                className={`tracking-widest uppercase leading-tight w-full ${isLandscape ? 'text-[11px]' : 'text-[9px]'}`}
+                style={{ color: config.headerTextColor || config.accentColor, fontWeight: config.fontWeight || 'bold' }}
               />
             </div>
           </div>
@@ -55,7 +56,7 @@ export function PremiumTemplate({ student, school, config, qrCodeUrl, side }: ID
           )}
 
           <div className={`flex-1 min-w-0 ${isLandscape ? 'text-left' : 'text-center px-2 w-full'}`}>
-            <AutoFitText text={student.name} className="font-bold text-[14px] tracking-wide uppercase mb-1" style={{ color: config.textColor }} />
+            <AutoFitText text={student.name} className="text-[14px] tracking-wide uppercase mb-1" style={{ color: config.textColor, fontWeight: config.fontWeight || 'bold' }} />
             <div className="text-[9px] font-bold tracking-wider uppercase mb-2" style={{ color: config.accentColor }}>
               Class {student.class_name} {student.section_name}
             </div>
@@ -110,12 +111,12 @@ export function PremiumTemplate({ student, school, config, qrCodeUrl, side }: ID
   // Back Side
   return (
     <div id={`card-back-${student.id}`} className={containerClass} style={{ ...cardStyle, breakInside: 'avoid' }}>
-      <div className="absolute inset-0 z-0 bg-slate-900" style={{ opacity: 1 - bgOpacity, backgroundColor: config.primaryColor }}></div>
+      <div className="absolute inset-0 z-0" style={{ opacity: 1 - bgOpacity, backgroundColor: config.cardBgColor || config.primaryColor }}></div>
       <div className="absolute top-0 right-0 w-32 h-32 rounded-full blur-3xl opacity-10 transform translate-x-10 -translate-y-10 z-0" style={{ backgroundColor: config.accentColor }} />
       <WatermarkLayer config={config} school={school} className="w-full h-full opacity-30" />
       
       <div className={`flex-1 flex flex-col relative z-10 ${isLandscape ? 'p-5' : 'p-4'}`}>
-        <h4 className="font-bold text-center uppercase tracking-widest mb-3 text-[10px]" style={{ color: config.accentColor }}>
+        <h4 className="text-center uppercase tracking-widest mb-3 text-[10px]" style={{ color: config.headerTextColor || config.accentColor, fontWeight: config.fontWeight || 'bold' }}>
           Important Instructions
         </h4>
         

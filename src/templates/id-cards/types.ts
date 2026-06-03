@@ -51,9 +51,9 @@ export interface IDCardConfig {
   // Asset Sizes (as Tailwind size classes or px)
   logoSize: 'sm' | 'md' | 'lg' | 'xl';      // h-6, h-8, h-10, h-12
   photoSize: 'sm' | 'md' | 'lg' | 'xl';     // w-16, w-20, w-24, w-28
-  signatureSize: 'sm' | 'md' | 'lg';        // w-12, w-16, w-20
-  sealSize: 'sm' | 'md' | 'lg';             // w-8, w-10, w-12
-  qrSize: 'sm' | 'md' | 'lg';              // w-10, w-14, w-16
+  sealSize: 'sm' | 'md' | 'lg' | 'xl';             // w-8, w-10, w-12
+  qrSize: 'sm' | 'md' | 'lg' | 'xl';              // w-10, w-14, w-16
+  signatureSize: 'sm' | 'md' | 'lg' | 'xl';        // w-12, w-16, w-20
 
   // Contrast & Readability
   contrast: IDCardContrast;
@@ -61,6 +61,9 @@ export interface IDCardConfig {
   showCardBorder: boolean;
   cardBorderColor: string;    // hex
   cardBgOpacity: number;      // 0-100
+  showShadow: boolean;
+  showBorder: boolean;
+  bgOpacity: number;
 
   // Watermark
   watermarkEnabled: boolean;
@@ -119,6 +122,9 @@ export const DEFAULT_ID_CARD_CONFIG: IDCardConfig = {
   showCardBorder: true,
   cardBorderColor: '#e5e7eb',
   cardBgOpacity: 100,
+  showShadow: true,
+  showBorder: true,
+  bgOpacity: 1,
 
   watermarkEnabled: false,
   watermarkType: 'none',

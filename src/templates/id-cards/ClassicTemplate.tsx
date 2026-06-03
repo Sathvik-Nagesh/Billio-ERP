@@ -9,9 +9,12 @@ export function ClassicTemplate({ student, school, config, qrCodeUrl, side }: ID
 
   const cardStyle = {
     fontFamily: config.fontFamily || 'sans-serif',
-    borderColor: config.accentColor,
+    backgroundColor: config.cardBgColor || '#ffffff',
+    color: config.textColor || '#000000',
+    borderColor: config.showCardBorder ? (config.cardBorderColor || config.accentColor) : 'transparent',
     boxShadow: config.showShadow ? '0 10px 25px -5px rgba(0,0,0,0.1)' : 'none',
     borderWidth: config.showBorder ? '1px' : '0',
+    borderStyle: 'solid',
   };
 
   const bgOpacity = config.bgOpacity !== undefined ? config.bgOpacity : 1;
@@ -19,19 +22,19 @@ export function ClassicTemplate({ student, school, config, qrCodeUrl, side }: ID
 
   if (side === 'front') {
     return (
-      <div id={`card-front-${student.id}`} className={containerClass} style={{ ...cardStyle, breakInside: 'avoid', backgroundColor: '#fff' }}>
-        <div className="absolute inset-0 z-0 bg-white" style={{ opacity: 1 - bgOpacity }}></div>
+      <div id={`card-front-${student.id}`} className={containerClass} style={{ ...cardStyle, breakInside: 'avoid' }}>
+        <div className="absolute inset-0 z-0" style={{ opacity: 1 - bgOpacity, backgroundColor: config.cardBgColor || '#fff' }}></div>
         <WatermarkLayer config={config} school={school} className="w-full h-full" />
         
         {/* Header */}
-        <div className="border-b-2 p-2 text-center flex flex-col items-center shrink-0 relative z-10" style={{ borderColor: config.primaryColor }}>
+        <div className="border-b-2 p-2 text-center flex flex-col items-center shrink-0 relative z-10" style={{ borderColor: config.accentColor, backgroundColor: config.headerBgColor }}>
           <div className="flex items-center justify-center gap-2 w-full">
             {config.showLogo && school?.logo && <AssetImage src={school.logo} alt="Logo" className="object-contain" style={{ width: config.logoSize === 'sm' ? 24 : config.logoSize === 'lg' ? 40 : config.logoSize === 'xl' ? 48 : 32, height: 'auto' }} />}
             <div className="flex-1 min-w-0">
               <AutoFitText 
                 text={school?.name || 'School Name'} 
-                className={`font-serif font-bold uppercase leading-tight w-full ${isLandscape ? 'text-[14px]' : 'text-[11px]'}`}
-                style={{ color: config.primaryColor }}
+                className={`font-bold uppercase leading-tight w-full ${isLandscape ? 'text-[14px]' : 'text-[11px]'}`}
+                style={{ color: config.headerTextColor || config.primaryColor, fontWeight: config.fontWeight }}
               />
             </div>
           </div>
@@ -49,7 +52,7 @@ export function ClassicTemplate({ student, school, config, qrCodeUrl, side }: ID
             </div>
           )}
           <div className={`flex flex-col flex-1 min-w-0 w-full ${isLandscape ? 'text-left items-start' : 'text-center items-center'} overflow-hidden`}>
-            <AutoFitText text={student.name} className="font-bold text-[14px] uppercase tracking-wide mb-1" style={{ color: config.primaryColor }} />
+            <AutoFitText text={student.name} className="uppercase tracking-wide mb-1" style={{ color: config.primaryColor, fontWeight: config.fontWeight }} />
             
             <table className="text-[10px] text-left w-full mx-auto mt-1" style={{ maxWidth: isLandscape ? '100%' : '160px', color: config.textColor }}>
               <tbody>
@@ -92,7 +95,7 @@ export function ClassicTemplate({ student, school, config, qrCodeUrl, side }: ID
             <img src={qrCodeUrl} alt="QR" style={{ width: config.qrSize === 'sm' ? 32 : config.qrSize === 'lg' ? 56 : config.qrSize === 'xl' ? 64 : 40, height: config.qrSize === 'sm' ? 32 : config.qrSize === 'lg' ? 56 : config.qrSize === 'xl' ? 64 : 40 }} />
           </div>
         )}
-        <div className="h-6 flex justify-center items-center text-[8px] font-semibold tracking-widest uppercase mt-auto z-10 text-white" style={{ backgroundColor: config.primaryColor }}>
+        <div className="h-6 flex justify-center items-center text-[8px] font-semibold tracking-widest uppercase mt-auto z-10" style={{ backgroundColor: config.primaryColor, color: config.headerTextColor || '#fff' }}>
           Student Identity Card
         </div>
       </div>
@@ -101,12 +104,12 @@ export function ClassicTemplate({ student, school, config, qrCodeUrl, side }: ID
 
   // Back Side
   return (
-    <div id={`card-back-${student.id}`} className={containerClass} style={{ ...cardStyle, breakInside: 'avoid', backgroundColor: '#fff' }}>
-      <div className="absolute inset-0 z-0 bg-white" style={{ opacity: 1 - bgOpacity }}></div>
+    <div id={`card-back-${student.id}`} className={containerClass} style={{ ...cardStyle, breakInside: 'avoid' }}>
+      <div className="absolute inset-0 z-0" style={{ opacity: 1 - bgOpacity, backgroundColor: config.cardBgColor || '#fff' }}></div>
       <WatermarkLayer config={config} school={school} className="w-full h-full" />
       
       <div className={`flex-1 flex flex-col z-10 ${isLandscape ? 'p-4' : 'px-3 py-3'}`}>
-        <h4 className="font-serif font-bold text-center uppercase border-b pb-1 mb-2 text-[10px]" style={{ color: config.primaryColor, borderColor: config.accentColor }}>
+        <h4 className="font-bold text-center uppercase border-b pb-1 mb-2 text-[10px]" style={{ color: config.primaryColor, borderColor: config.accentColor }}>
           Terms & Conditions
         </h4>
         
@@ -135,7 +138,7 @@ export function ClassicTemplate({ student, school, config, qrCodeUrl, side }: ID
               <AssetImage src={school.signature} alt="Signature" className="mx-auto mb-0.5 object-contain" style={{ width: config.signatureSize === 'sm' ? 32 : config.signatureSize === 'lg' ? 64 : config.signatureSize === 'xl' ? 80 : 48, height: 'auto', maxHeight: 24 }} />
             )}
             <div className="border-t mx-auto w-16 pt-0.5" style={{ borderColor: config.textColor }}>
-              <div className="text-[8px] font-serif italic" style={{ color: config.textColor }}>Principal</div>
+              <div className="text-[8px] italic" style={{ color: config.textColor }}>Principal</div>
             </div>
           </div>
         </div>

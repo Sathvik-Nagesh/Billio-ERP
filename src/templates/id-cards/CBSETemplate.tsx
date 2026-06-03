@@ -9,9 +9,12 @@ export function CBSETemplate({ student, school, config, qrCodeUrl, side }: IDCar
 
   const cardStyle = {
     fontFamily: config.fontFamily || 'sans-serif',
-    borderColor: config.accentColor,
+    backgroundColor: config.cardBgColor || '#ffffff',
+    color: config.textColor || '#000000',
+    borderColor: config.showCardBorder ? (config.cardBorderColor || config.accentColor) : 'transparent',
     boxShadow: config.showShadow ? '0 10px 25px -5px rgba(0,0,0,0.1)' : 'none',
     borderWidth: config.showBorder ? '2px' : '0',
+    borderStyle: 'solid',
   };
 
   const bgOpacity = config.bgOpacity !== undefined ? config.bgOpacity : 1;
@@ -19,18 +22,19 @@ export function CBSETemplate({ student, school, config, qrCodeUrl, side }: IDCar
 
   if (side === 'front') {
     return (
-      <div id={`card-front-${student.id}`} className={containerClass} style={{ ...cardStyle, breakInside: 'avoid', backgroundColor: '#fff' }}>
-        <div className="absolute inset-0 z-0 bg-white" style={{ opacity: 1 - bgOpacity }}></div>
+      <div id={`card-front-${student.id}`} className={containerClass} style={{ ...cardStyle, breakInside: 'avoid' }}>
+        <div className="absolute inset-0 z-0" style={{ opacity: 1 - bgOpacity, backgroundColor: config.cardBgColor || '#fff' }}></div>
         <WatermarkLayer config={config} school={school} className="w-full h-full" />
         
         {/* Header */}
-        <div className="p-2 text-center flex flex-col items-center relative z-10" style={{ backgroundColor: config.primaryColor, color: '#fff' }}>
+        <div className="p-2 text-center flex flex-col items-center relative z-10" style={{ backgroundColor: config.headerBgColor || config.primaryColor, color: config.headerTextColor || '#fff' }}>
           <div className="flex items-center justify-center gap-2 w-full">
             {config.showLogo && school?.logo && <AssetImage src={school.logo} alt="Logo" className="bg-white p-0.5 rounded-sm object-contain" style={{ width: config.logoSize === 'sm' ? 18 : config.logoSize === 'lg' ? 32 : config.logoSize === 'xl' ? 40 : 24, height: 'auto' }} />}
             <div className="flex-1 min-w-0">
               <AutoFitText 
                 text={school?.name || 'School Name'} 
-                className={`font-bold uppercase tracking-wide leading-tight w-full ${isLandscape ? 'text-[11px]' : 'text-[9px]'}`}
+                className={`uppercase tracking-wide leading-tight w-full ${isLandscape ? 'text-[11px]' : 'text-[9px]'}`}
+                style={{ fontWeight: config.fontWeight || 'bold' }}
               />
             </div>
           </div>
@@ -49,7 +53,7 @@ export function CBSETemplate({ student, school, config, qrCodeUrl, side }: IDCar
           )}
 
           <div className={`flex-1 min-w-0 ${isLandscape ? 'text-left' : 'text-center px-2 w-full'}`}>
-            <AutoFitText text={student.name} className="font-bold text-[12px] uppercase mb-1" style={{ color: config.primaryColor }} />
+            <AutoFitText text={student.name} className="text-[12px] uppercase mb-1" style={{ color: config.primaryColor, fontWeight: config.fontWeight || 'bold' }} />
             
             <table className={`text-[9px] text-left w-full mx-auto`} style={{ color: config.textColor }}>
               <tbody>
@@ -98,8 +102,8 @@ export function CBSETemplate({ student, school, config, qrCodeUrl, side }: IDCar
             <img src={qrCodeUrl} alt="QR" style={{ width: config.qrSize === 'sm' ? 32 : config.qrSize === 'lg' ? 56 : config.qrSize === 'xl' ? 64 : 40, height: config.qrSize === 'sm' ? 32 : config.qrSize === 'lg' ? 56 : config.qrSize === 'xl' ? 64 : 40 }} />
           </div>
         )}
-        <div className="h-5 border-t flex items-center justify-center mt-auto z-10" style={{ backgroundColor: config.primaryColor + '20', borderColor: config.primaryColor }}>
-          <span className="text-[7px] uppercase font-bold tracking-widest" style={{ color: config.primaryColor }}>Student ID Card</span>
+        <div className="h-5 border-t flex items-center justify-center mt-auto z-10" style={{ backgroundColor: config.headerBgColor || config.primaryColor, borderColor: config.primaryColor }}>
+          <span className="text-[7px] uppercase tracking-widest" style={{ color: config.headerTextColor || '#fff', fontWeight: config.fontWeight || 'bold' }}>Student ID Card</span>
         </div>
       </div>
     );
@@ -107,12 +111,12 @@ export function CBSETemplate({ student, school, config, qrCodeUrl, side }: IDCar
 
   // Back Side
   return (
-    <div id={`card-back-${student.id}`} className={containerClass} style={{ ...cardStyle, breakInside: 'avoid', backgroundColor: '#fff' }}>
-      <div className="absolute inset-0 z-0 bg-white" style={{ opacity: 1 - bgOpacity }}></div>
+    <div id={`card-back-${student.id}`} className={containerClass} style={{ ...cardStyle, breakInside: 'avoid' }}>
+      <div className="absolute inset-0 z-0" style={{ opacity: 1 - bgOpacity, backgroundColor: config.cardBgColor || '#fff' }}></div>
       <WatermarkLayer config={config} school={school} className="w-full h-full" />
       
-      <div className="h-6 flex items-center justify-center shrink-0 z-10" style={{ backgroundColor: config.primaryColor }}>
-        <span className="text-white text-[8px] uppercase tracking-wider font-bold">Important Information</span>
+      <div className="h-6 flex items-center justify-center shrink-0 z-10" style={{ backgroundColor: config.headerBgColor || config.primaryColor }}>
+        <span className="text-[8px] uppercase tracking-wider" style={{ color: config.headerTextColor || '#fff', fontWeight: config.fontWeight || 'bold' }}>Important Information</span>
       </div>
       
       <div className={`flex-1 flex flex-col z-10 ${isLandscape ? 'p-4' : 'p-3'}`}>
