@@ -2,6 +2,7 @@ import React from 'react';
 import type { ReceiptTemplateProps } from './types';
 import { formatINR, amountToWords } from '@/lib/utils/currency';
 import { format } from 'date-fns';
+import { ReceiptWatermarkLayer } from './ReceiptWatermarkLayer';
 
 export default function TraditionalTemplate({
   invoice,
@@ -21,7 +22,8 @@ export default function TraditionalTemplate({
         boxSizing: 'border-box',
       }}
     >
-      <div className="border-4 border-black p-4 h-full flex flex-col">
+      <ReceiptWatermarkLayer school={school} invoice={invoice} />
+      <div className="border-4 border-black p-4 h-full flex flex-col relative z-10">
         
         {/* Header */}
         <div className="text-center mb-6 border-b-2 border-black pb-4">

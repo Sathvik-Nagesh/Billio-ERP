@@ -30,6 +30,9 @@ export default function ReceiptActions({ invoiceId, student }: Props) {
     if (!school) return;
     setIsExporting(true);
     
+    let container: HTMLDivElement | null = null;
+    let root: any = null;
+
     try {
       const invoice = await api.invoices.get(invoiceId);
       if (!invoice) throw new Error('Invoice not found');
@@ -40,12 +43,12 @@ export default function ReceiptActions({ invoiceId, student }: Props) {
         qrCodeDataUrl = await generateUPIQR(school.upi_id, invoice.paid_amount, school.name, `Fee ${student.admission_number}`);
       }
 
-      const container = document.createElement('div');
+      container = document.createElement('div');
       container.style.position = 'absolute';
       container.style.left = '-9999px';
       document.body.appendChild(container);
 
-      const root = createRoot(container);
+      root = createRoot(container);
       root.render(
         <ReceiptPrintLayout
           invoice={invoice}
@@ -67,13 +70,17 @@ export default function ReceiptActions({ invoiceId, student }: Props) {
 
       await html2pdf().set(opt).from(container).save();
 
-      root.unmount();
-      document.body.removeChild(container);
     } catch (err) {
       console.error('Failed to generate PDF', err);
       toast.error('Failed to generate PDF');
     } finally {
       setIsExporting(false);
+      if (root) {
+        try { root.unmount(); } catch (e) { console.warn(e); }
+      }
+      if (container && document.body.contains(container)) {
+        document.body.removeChild(container);
+      }
     }
   };
 

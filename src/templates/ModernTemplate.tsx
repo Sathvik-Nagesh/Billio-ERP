@@ -25,15 +25,7 @@ export default function ModernTemplate({
         boxSizing: 'border-box',
       }}
     >
-      {/* Background Watermark (Old style, keep or replace) */}
-      {school.logo && (
-        <div
-          className="absolute inset-0 flex items-center justify-center opacity-5 pointer-events-none"
-          style={{ zIndex: 0 }}
-        >
-          <img src={school.logo} alt="Watermark" className="w-96 h-96 object-contain" />
-        </div>
-      )}
+
 
       {/* New Dynamic Watermark Layer */}
       <ReceiptWatermarkLayer school={school} invoice={invoice} />

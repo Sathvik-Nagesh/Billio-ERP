@@ -1,0 +1,90 @@
+name: Release Pipeline
+
+on:
+  push:
+    tags:
+      - 'v*'
+
+permissions:
+  contents: write
+
+jobs:
+  validate:
+    name: Build Validation
+    runs-on: windows-latest
+    steps:
+      - name: Checkout Code
+        uses: actions/checkout@v4
+      
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: 'npm'
+          
+      - name: Install Dependencies
+        run: npm ci
+        
+      - name: Run Lint
+        run: npm run lint
+        
+      - name: Run Typecheck
+        run: npm run typecheck
+        
+      - name: Run Build
+        run: npm run build
+
+  build-and-release:
+    name: Build & Release
+    needs: validate
+    runs-on: windows-latest
+    
+    steps:
+      - name: Checkout Code
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0 # Needed for changelog generation
+          
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: 'npm'
+          
+      - name: Install Dependencies
+        run: npm ci
+        
+      - name: Build Electron App (NSIS & Portable)
+        # compile runs `npm run build && electron-builder build --win`
+        run: npm run compile
+        
+      - name: Generate CHANGELOG.md
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh api repos/${{ github.repository }}/releases/generate-notes -f tag_name=${{ github.ref_name }} --jq .body > CHANGELOG.md
+        shell: bash
+          
+      - name: Post-Build Smoke Test
+        run: |
+          $version = "${{ github.ref_name }}".Substring(1)
+          
+          $setupExe = "release\Billio-Setup-$version.exe"
+          $portableExe = "release\Billio-$version-Portable.exe"
+          $latestYml = "release\latest.yml"
+          
+          if (-Not (Test-Path $setupExe)) { throw "Missing Setup executable: $setupExe" }
+          if (-Not (Test-Path $portableExe)) { throw "Missing Portable executable: $portableExe" }
+          if (-Not (Test-Path $latestYml)) { throw "Missing latest.yml" }
+          
+          Write-Host "✅ All required build artifacts found."
+        shell: pwsh
+          
+      - name: Create GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          generate_release_notes: true
+          files: |
+            release/*.exe
+            release/latest.yml
+            CHANGELOG.md

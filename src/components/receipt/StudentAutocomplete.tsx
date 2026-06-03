@@ -21,8 +21,8 @@ export default function StudentAutocomplete({ onSelect, selectedStudent, onClear
   // Debounced search
   useEffect(() => {
     if (query.trim().length < 2) {
-      setResults([]);
-      return;
+      const t = setTimeout(() => setResults([]), 0);
+      return () => clearTimeout(t);
     }
 
     const timer = setTimeout(async () => {

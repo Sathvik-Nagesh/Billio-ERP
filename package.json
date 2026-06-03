@@ -6,6 +6,9 @@
   "scripts": {
     "dev": "vite",
     "build": "tsc -b && vite build",
+    "typecheck": "tsc -b",
+    "compile": "npm run build && electron-builder build --win",
+    "release": "node scripts/release.js",
     "lint": "eslint .",
     "preview": "vite preview",
     "rebuild": "electron-rebuild -f -w better-sqlite3"
@@ -97,14 +100,18 @@
       }
     ],
     "win": {
-      "target": "nsis",
+      "target": ["nsis", "portable"],
       "icon": "build/Logo.png"
     },
     "nsis": {
       "oneClick": false,
       "allowToChangeInstallationDirectory": true,
       "createDesktopShortcut": true,
-      "createStartMenuShortcut": true
+      "createStartMenuShortcut": true,
+      "artifactName": "Billio-Setup-${version}.${ext}"
+    },
+    "portable": {
+      "artifactName": "Billio-${version}-Portable.${ext}"
     }
   },
   "author": "Sathvik-Nagesh",

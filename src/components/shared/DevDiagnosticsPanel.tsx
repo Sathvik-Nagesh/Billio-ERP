@@ -25,11 +25,6 @@ export function DevDiagnosticsPanel({ isOpen, onClose }: DevDiagnosticsPanelProp
   const [isLoading, setIsLoading] = useState(false);
   const [dbPath, setDbPath] = useState<string>('');
 
-  useEffect(() => {
-    if (!isOpen) return;
-    loadDiagnostics();
-  }, [isOpen]);
-
   const loadDiagnostics = async () => {
     setIsLoading(true);
     try {
@@ -44,7 +39,9 @@ export function DevDiagnosticsPanel({ isOpen, onClose }: DevDiagnosticsPanelProp
       try {
         const idx = await api.search.getIndex();
         searchIndexSize = idx.length;
-      } catch {}
+      } catch (e) {
+        // Ignore missing search index
+      }
 
       setData({
         studentCount: students.length,
@@ -60,6 +57,11 @@ export function DevDiagnosticsPanel({ isOpen, onClose }: DevDiagnosticsPanelProp
       setIsLoading(false);
     }
   };
+
+  useEffect(() => {
+    if (!isOpen) return;
+    loadDiagnostics();
+  }, [isOpen]);
 
   if (!isOpen) return null;
 

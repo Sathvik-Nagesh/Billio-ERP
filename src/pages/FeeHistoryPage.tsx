@@ -6,15 +6,22 @@ import { Button, Input, Select } from '@/components/ui';
 import { StatusBadge } from '@/components/ui/StatusBadge';
 import { formatINR } from '@/lib/utils/currency';
 import { format } from 'date-fns';
-import { Search, Trash2, Eye, FileText, Download, MessageCircle } from 'lucide-react';
+import { Search, Trash2, Eye, FileText, Download, MessageCircle, X } from 'lucide-react';
 import { useVirtualizer } from '@tanstack/react-virtual';
 import { toast } from 'sonner';
+import ReceiptPreview from '@/components/receipt/ReceiptPreview';
+import ReceiptActions from '@/components/receipt/ReceiptActions';
 
 export default function FeeHistoryPage() {
   const { academicYear } = useAppStore();
   const [invoices, setInvoices] = useState<FeeInvoice[]>([]);
   const [classes, setClasses] = useState<Class[]>([]);
   const [isLoading, setIsLoading] = useState(true);
+  
+  // Viewing state
+  const [viewingInvoice, setViewingInvoice] = useState<FeeInvoice | null>(null);
+  const [viewingItems, setViewingItems] = useState<any[]>([]);
+  const [isViewing, setIsViewing] = useState(false);
 
   // Filters
   const [search, setSearch] = useState('');
@@ -65,6 +72,20 @@ export default function FeeHistoryPage() {
         console.error(err);
         toast.error('Failed to delete receipt');
       }
+    }
+  }
+
+  async function handleViewReceipt(id: number) {
+    try {
+      const inv = await api.invoices.get(id);
+      const items = await api.invoices.items(id);
+      if (inv) {
+        setViewingInvoice(inv);
+        setViewingItems(items);
+        setIsViewing(true);
+      }
+    } catch (error) {
+      toast.error('Failed to load receipt details');
     }
   }
 
@@ -175,8 +196,8 @@ export default function FeeHistoryPage() {
                     <div className="w-[12%] text-right font-medium text-emerald-600 pr-4 truncate">{formatINR(inv.paid_amount)}</div>
                     <div className="w-[10%] text-center pr-2"><StatusBadge status={inv.status} /></div>
                     <div className="w-[11%] flex justify-end gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
-                      <button className="p-1.5 text-blue-600 hover:bg-blue-50 dark:hover:bg-blue-900/30 rounded" title="View/Print"><Eye size={16} /></button>
-                      <button className="p-1.5 text-indigo-600 hover:bg-indigo-50 dark:hover:bg-indigo-900/30 rounded" title="Download PDF"><Download size={16} /></button>
+                      <button onClick={() => handleViewReceipt(inv.id)} className="p-1.5 text-blue-600 hover:bg-blue-50 dark:hover:bg-blue-900/30 rounded" title="View/Print"><Eye size={16} /></button>
+                      <button onClick={() => handleViewReceipt(inv.id)} className="p-1.5 text-indigo-600 hover:bg-indigo-50 dark:hover:bg-indigo-900/30 rounded" title="Download PDF"><Download size={16} /></button>
                       <button className="p-1.5 text-green-600 hover:bg-green-50 dark:hover:bg-green-900/30 rounded" title="Share via WhatsApp" onClick={() => {
                         const message = `Dear ${inv.parent_name || 'Parent'}, your fee receipt ${inv.receipt_number} for ${inv.student_name} is generated. Amount paid: ${formatINR(inv.paid_amount)}.`;
                         window.open(`https://wa.me/91${inv.parent_mobile}?text=${encodeURIComponent(message)}`, '_blank');
@@ -193,6 +214,39 @@ export default function FeeHistoryPage() {
           Showing {invoices.length} receipts
         </div>
       </div>
+
+      {/* Receipt View Modal */}
+      {isViewing && viewingInvoice && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm p-6">
+          <div className="bg-slate-200 dark:bg-slate-950 w-full max-w-6xl h-full flex flex-col rounded-xl overflow-hidden shadow-2xl relative">
+            <div className="p-4 flex justify-between items-center bg-white/50 dark:bg-slate-900/50 backdrop-blur-md border-b border-gray-200 dark:border-slate-800 shadow-sm z-10 shrink-0">
+              <h3 className="font-bold text-gray-900 dark:text-white">Receipt {viewingInvoice.receipt_number}</h3>
+              <div className="flex items-center gap-4">
+                <ReceiptActions invoiceId={viewingInvoice.id} student={viewingInvoice as any} />
+                <button 
+                  onClick={() => setIsViewing(false)}
+                  className="p-2 text-gray-500 hover:text-red-500 hover:bg-red-50 dark:hover:bg-red-900/20 rounded-full transition-colors"
+                >
+                  <X size={20} />
+                </button>
+              </div>
+            </div>
+            
+            <div className="flex-1 overflow-auto p-8 flex justify-center custom-scrollbar relative">
+              <ReceiptPreview 
+                student={viewingInvoice as any}
+                items={viewingItems}
+                paymentAmount={viewingInvoice.paid_amount}
+                paymentMode={viewingInvoice.payment_mode}
+                paymentReference={viewingInvoice.payment_reference || ''}
+                invoiceDate={viewingInvoice.invoice_date}
+                templateId={viewingInvoice.template_id || 'modern'}
+                generatedInvoiceId={viewingInvoice.id}
+              />
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

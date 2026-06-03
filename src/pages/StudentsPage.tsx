@@ -15,9 +15,11 @@ import {
   Edit, 
   Trash2,
   Filter,
-  Upload
+  Upload,
+  ArrowUpRight
 } from 'lucide-react';
 import ImportWizardModal from '@/components/shared/ImportWizardModal';
+import PromoteStudentsModal from '@/components/students/PromoteStudentsModal';
 import { useVirtualizer } from '@tanstack/react-virtual';
 import { toast } from 'sonner';
 
@@ -30,6 +32,7 @@ export default function StudentsPage() {
   const [sections, setSections] = useState<Section[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [isImportWizardOpen, setIsImportWizardOpen] = useState(false);
+  const [isPromoteModalOpen, setIsPromoteModalOpen] = useState(false);
 
   // Filters
   const [search, setSearch] = useState('');
@@ -115,6 +118,9 @@ export default function StudentsPage() {
           </Button>
           <Button variant="outline" onClick={handleExport} className="flex-1 sm:flex-none">
             <Download size={16} className="mr-2 hidden sm:inline" /> Export
+          </Button>
+          <Button variant="outline" onClick={() => setIsPromoteModalOpen(true)} className="flex-1 sm:flex-none text-blue-600 border-blue-200 hover:bg-blue-50 dark:border-blue-900/50 dark:hover:bg-blue-900/20">
+            <ArrowUpRight size={16} className="mr-2 hidden sm:inline" /> Promote
           </Button>
           <Button onClick={() => navigate('/students/new')} className="flex-1 sm:flex-none bg-blue-600 hover:bg-blue-700">
             <Plus size={16} className="mr-2 hidden sm:inline" /> Add Student
@@ -294,6 +300,12 @@ export default function StudentsPage() {
         onClose={() => setIsImportWizardOpen(false)} 
         type="students" 
         onSuccess={loadStudents} 
+      />
+      
+      <PromoteStudentsModal 
+        isOpen={isPromoteModalOpen}
+        onClose={() => setIsPromoteModalOpen(false)}
+        onSuccess={loadStudents}
       />
     </div>
   );

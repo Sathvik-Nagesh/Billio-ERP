@@ -474,18 +474,14 @@ export function createInvoice(invoice, items) {
        VALUES (?, ?, ?, ?, ?, ?, ?, ?)`
     );
     
+    let remainingPayment = invoice.paid_amount || 0;
+
     for (const item of items) {
       insertItem.run(invoiceId, item.fee_category_id, item.term_name || '', item.description, item.gross_amount, item.concession_amount || 0, item.net_amount, item.student_installment_id || null);
       
       // Update student_installments if this item is linked to one
-      if (item.student_installment_id && invoice.paid_amount > 0) {
-        // Proportionally update the installment based on the paid amount
-        // Wait, for simplicity if an invoice has a single payment, we assume all items are fully paid if paid_amount >= net_amount.
-        // But what if partial? Let's just update the installment's paid_amount by the net_amount of the item IF the invoice is fully paid.
-        // Actually, if a user pays a partial amount, the app doesn't know WHICH item was partially paid. 
-        // For Billio Phase 2, let's mark it as paid. A better way: The frontend creates invoices specifically for the selected installments.
-        // We will just do:
-        const amountToPay = item.net_amount; // assuming they pay this item
+      if (item.student_installment_id && remainingPayment > 0) {
+        const amountToPay = Math.min(item.net_amount, remainingPayment);
         db.prepare(`
           UPDATE student_installments 
           SET paid_amount = paid_amount + ?,
@@ -493,6 +489,7 @@ export function createInvoice(invoice, items) {
               status = CASE WHEN (balance_due - ?) <= 0 THEN 'paid' ELSE 'partial' END
           WHERE id = ?
         `).run(amountToPay, amountToPay, amountToPay, item.student_installment_id);
+        remainingPayment -= amountToPay;
       }
     }
 
@@ -524,7 +521,33 @@ export function updateInvoicePayment(id, paidAmount, paymentMode, paymentReferen
 }
 
 export function deleteInvoice(id) {
-  getDb().prepare('DELETE FROM fee_invoices WHERE id = ?').run(id);
+  const db = getDb();
+  
+  // Need to reverse the payments on student_installments
+  const invoice = db.prepare('SELECT paid_amount FROM fee_invoices WHERE id = ?').get(id);
+  if (invoice && invoice.paid_amount > 0) {
+    const items = db.prepare('SELECT * FROM fee_invoice_items WHERE fee_invoice_id = ?').all(id);
+    let remainingPayment = invoice.paid_amount;
+    
+    for (const item of items) {
+      if (item.student_installment_id && remainingPayment > 0) {
+        const amountToReverse = Math.min(item.net_amount, remainingPayment);
+        db.prepare(`
+          UPDATE student_installments 
+          SET paid_amount = MAX(0, paid_amount - ?),
+              balance_due = balance_due + ?,
+              status = CASE WHEN (balance_due + ?) >= amount THEN 'pending' WHEN (balance_due + ?) > 0 THEN 'partial' ELSE 'paid' END
+          WHERE id = ?
+        `).run(amountToReverse, amountToReverse, amountToReverse, amountToReverse, item.student_installment_id);
+        remainingPayment -= amountToReverse;
+      }
+    }
+  }
+
+  // Delete items first (though cascade might handle it if FK is set, but let's be safe)
+  db.prepare('DELETE FROM fee_invoice_items WHERE fee_invoice_id = ?').run(id);
+  // Delete invoice
+  db.prepare('DELETE FROM fee_invoices WHERE id = ?').run(id);
 }
 
 // ─────────────────────────────────────────────────────────────────────────────

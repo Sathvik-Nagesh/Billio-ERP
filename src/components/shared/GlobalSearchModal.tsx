@@ -27,18 +27,21 @@ export default function GlobalSearchModal() {
   // Focus input when opened
   useEffect(() => {
     if (isOpen) {
-      setQuery('');
-      setResults([]);
-      setSelectedIndex(0);
-      setTimeout(() => inputRef.current?.focus(), 50);
+      const t = setTimeout(() => {
+        setQuery('');
+        setResults([]);
+        setSelectedIndex(0);
+        inputRef.current?.focus();
+      }, 50);
+      return () => clearTimeout(t);
     }
   }, [isOpen]);
 
   // Handle Search with Debounce
   useEffect(() => {
     if (!query.trim()) {
-      setResults([]);
-      return;
+      const t = setTimeout(() => setResults([]), 0);
+      return () => clearTimeout(t);
     }
     const timer = setTimeout(() => {
       const res = search(query);
@@ -47,6 +50,12 @@ export default function GlobalSearchModal() {
     }, 200);
     return () => clearTimeout(timer);
   }, [query, search]);
+
+  const handleSelect = (item: SearchIndexItem) => {
+    addRecentSearch(item);
+    close();
+    navigate(item.link);
+  };
 
   // Keyboard navigation inside modal
   useEffect(() => {
@@ -74,13 +83,7 @@ export default function GlobalSearchModal() {
 
     window.addEventListener('keydown', handleNavigation);
     return () => window.removeEventListener('keydown', handleNavigation);
-  }, [isOpen, query, results, recentSearches, selectedIndex, close]);
-
-  const handleSelect = (item: SearchIndexItem) => {
-    addRecentSearch(item);
-    close();
-    navigate(item.link);
-  };
+  }, [isOpen, query, results, recentSearches, selectedIndex, close, navigate, addRecentSearch]);
 
   if (!isOpen) return null;
 

@@ -4,7 +4,7 @@ import { useSchoolStore } from '@/stores/useSchoolStore';
 import { useAppSettingsStore } from '@/stores/useAppSettingsStore';
 import type { SchoolSettings } from '@/types';
 import { Button, Input, Select, AssetImage } from '@/components/ui';
-import { Save, Upload, X, Shield, RefreshCw, Smartphone, Download } from 'lucide-react';
+import { Save, Upload, X, Shield, RefreshCw, Smartphone, Download, Info } from 'lucide-react';
 import { createBackup, restoreBackup } from '@/lib/backup';
 import { checkForUpdates, on, off } from '@/lib/updater';
 import { toast } from 'sonner';
@@ -19,6 +19,19 @@ export default function SettingsPage() {
   const [formData, setFormData] = useState<Partial<SchoolSettings>>({});
   const [isSaving, setIsSaving] = useState(false);
   const [backupStatus, setBackupStatus] = useState('');
+  const [appVersion, setAppVersion] = useState<string>('Loading...');
+
+  useEffect(() => {
+    async function init() {
+      try {
+        const v = await api.app.getVersion();
+        setAppVersion(v);
+      } catch (e) {
+        setAppVersion('Browser Mode');
+      }
+    }
+    init();
+  }, []);
 
   useEffect(() => {
     if (school) {
@@ -60,13 +73,17 @@ export default function SettingsPage() {
       const current = prev.receipt_watermark_settings ? JSON.parse(prev.receipt_watermark_settings) : {};
       return { ...prev, receipt_watermark_settings: JSON.stringify({ ...current, [field]: value }) };
     });
-  };  const handleCheckForUpdates = async () => {
-    const toastId = toast.loading('Checking for updates...');
+  };  const [updateStatus, setUpdateStatus] = useState<'idle'|'checking'|'available'|'downloading'|'ready'|'up-to-date'|'error'>('idle');
+  const [updateProgress, setUpdateProgress] = useState(0);
+
+  const handleCheckForUpdates = async () => {
+    setUpdateStatus('checking');
     let isCompleted = false;
 
     const timeout = setTimeout(() => {
       if (!isCompleted) {
-        toast.error('Unable to check for updates. Please verify internet connection or update configuration.', { id: toastId });
+        setUpdateStatus('error');
+        toast.error('Unable to check for updates. Please verify internet connection.');
         cleanup();
       }
     }, 10000);
@@ -74,39 +91,56 @@ export default function SettingsPage() {
     const cleanup = () => {
       isCompleted = true;
       clearTimeout(timeout);
-      off('update-available', handleAvailable);
-      off('update-not-available', handleNotAvailable);
+      off('available', handleAvailable);
+      off('not-available', handleNotAvailable);
       off('error', handleError);
+      off('progress', handleProgress);
+      off('downloaded', handleDownloaded);
     };
 
-    const handleAvailable = (e: any, info: any) => {
-      toast.success(`Update available! Downloading in background...`, { id: toastId });
-      cleanup();
+    const handleAvailable = () => {
+      setUpdateStatus('available');
+      toast.info('Update available! Downloading...');
     };
     const handleNotAvailable = () => {
-      toast.info('You are already running the latest version.', { id: toastId });
+      setUpdateStatus('up-to-date');
       cleanup();
     };
-    const handleError = (e: any, err: any) => {
-      toast.error(`Unable to check for updates: ${err?.message || 'Network error'}`, { id: toastId });
+    const handleError = (err: any) => {
+      setUpdateStatus('error');
+      toast.error(`Update error: ${err || 'Network error'}`);
+      cleanup();
+    };
+    const handleProgress = (progressObj: any) => {
+      setUpdateStatus('downloading');
+      if (progressObj?.percent) setUpdateProgress(progressObj.percent);
+    };
+    const handleDownloaded = () => {
+      setUpdateStatus('ready');
+      toast.success('Update downloaded and ready to install.');
       cleanup();
     };
     
-    on('update-available', handleAvailable);
-    on('update-not-available', handleNotAvailable);
+    on('available', handleAvailable);
+    on('not-available', handleNotAvailable);
     on('error', handleError);
+    on('progress', handleProgress);
+    on('downloaded', handleDownloaded);
     
     try {
       const res = await checkForUpdates();
       if (res?.status === 'dev-mode') {
-        toast.info('Update check disabled in development mode.', { id: toastId });
+        setUpdateStatus('up-to-date');
+        toast.info('Update check disabled in development mode.');
         cleanup();
       } else if (res?.status === 'error') {
-        toast.error(`Unable to check for updates: ${res.message || 'Unknown error'}`, { id: toastId });
+        setUpdateStatus('error');
+        toast.error(`Unable to check for updates: ${res.message || 'Unknown error'}`);
         cleanup();
       }
     } catch (e: any) {
-      toast.error(`Unable to check for updates: ${e.message || 'Unknown error'}`, { id: toastId });
+      setUpdateStatus('error');
+      toast.error(`Unable to check for updates: ${e.message || 'Unknown error'}`);
       cleanup();
     }
   };
@@ -508,11 +542,64 @@ export default function SettingsPage() {
               </div>
 
               <div className="pt-4 border-t border-gray-100 dark:border-slate-800">
-                <Button variant="outline" onClick={handleCheckForUpdates} className="w-full justify-start">
-                  Check for Updates
+                <Button 
+                  variant="outline" 
+                  onClick={handleCheckForUpdates} 
+                  disabled={updateStatus === 'checking' || updateStatus === 'downloading'}
+                  className="w-full justify-start mb-2"
+                >
+                  <RefreshCw size={16} className={`mr-2 ${(updateStatus === 'checking' || updateStatus === 'downloading') ? 'animate-spin' : ''}`} />
+                  {updateStatus === 'checking' ? 'Checking...' : updateStatus === 'downloading' ? 'Downloading Update...' : 'Check for Updates'}
                 </Button>
+                
+                {updateStatus === 'downloading' && (
+                  <div className="w-full bg-gray-200 rounded-full h-2 mt-2 overflow-hidden">
+                    <div className="bg-blue-600 h-2 rounded-full transition-all duration-300" style={{ width: `${updateProgress}%` }}></div>
+                  </div>
+                )}
+                
+                {updateStatus === 'ready' && (
+                  <p className="text-xs text-green-600 mt-2 font-medium">Update ready. Restart the app to install.</p>
+                )}
+                {updateStatus === 'up-to-date' && (
+                  <p className="text-xs text-gray-500 mt-2">You are on the latest version.</p>
+                )}
+                {updateStatus === 'error' && (
+                  <p className="text-xs text-red-500 mt-2">Failed to check for updates.</p>
+                )}
               </div>
             </div>
+          </div>
+        </div>
+        
+        {/* Full Width Row for About */}
+        <div className="mt-8 bg-white dark:bg-slate-900 p-6 rounded-xl border border-gray-200 dark:border-slate-800 shadow-sm border-t-4 border-t-purple-500">
+          <h3 className="text-lg font-semibold flex items-center gap-2 border-b border-gray-100 dark:border-slate-800 pb-3 mb-4">
+            <Info size={18} className="text-purple-500" /> About & Diagnostics
+          </h3>
+          <div className="grid grid-cols-2 md:grid-cols-4 gap-6">
+            <div>
+              <p className="text-xs text-gray-500 uppercase tracking-wider mb-1">Version</p>
+              <p className="font-semibold text-gray-900 dark:text-white">{appVersion}</p>
+            </div>
+            <div>
+              <p className="text-xs text-gray-500 uppercase tracking-wider mb-1">Build Date</p>
+              <p className="font-semibold text-gray-900 dark:text-white">{/* Using generic current build logic or static for now since it's injected later */}03 Jun 2026</p>
+            </div>
+            <div>
+              <p className="text-xs text-gray-500 uppercase tracking-wider mb-1">License Status</p>
+              <p className="font-semibold text-gray-900 dark:text-white flex items-center gap-2">
+                Lifetime <span className="w-2 h-2 rounded-full bg-green-500"></span>
+              </p>
+            </div>
+            <div>
+              <p className="text-xs text-gray-500 uppercase tracking-wider mb-1">Repository</p>
+              <p className="font-semibold text-gray-900 dark:text-white">Billio-ERP</p>
+            </div>
+          </div>
+          <div className="mt-4 pt-4 border-t border-gray-100 dark:border-slate-800 text-xs text-gray-500 flex justify-between">
+            <p>Rollback Available: None (Phase 2)</p>
+            <p>Sathvik-Nagesh © 2026</p>
           </div>
         </div>
 

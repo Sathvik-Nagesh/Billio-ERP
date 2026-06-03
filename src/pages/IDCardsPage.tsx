@@ -44,7 +44,9 @@ export default function IDCardsPage() {
       try {
         const saved = JSON.parse(school.id_card_settings);
         setConfig(prev => ({ ...prev, ...saved }));
-      } catch (e) {}
+      } catch (e) {
+        // ignore JSON parse error
+      }
     }
   }, [school]);
 
@@ -71,6 +73,38 @@ export default function IDCardsPage() {
     toast.success('Settings saved successfully!');
   };
 
+  const generateQRCodes = async (studentsList: Student[]) => {
+    const codes: Record<number, string> = {};
+    for (const student of studentsList) {
+      try {
+        codes[student.id] = await generateStudentQR(student.admission_number);
+      } catch (e) {
+        console.error('QR Gen failed for', student.id, e);
+      }
+    }
+    setQrCodes(prev => ({ ...prev, ...codes }));
+  };
+
+  async function loadStudents() {
+    try {
+      const data = await api.students.list({ 
+        classId: Number(classId), 
+        sectionId: sectionId ? Number(sectionId) : null,
+        status: 'active',
+        academicYear
+      });
+      setStudents(data);
+      if (data.length > 0) {
+        setSelectedStudents(new Set([data[0].id]));
+        generateQRCodes(data);
+      } else {
+        setSelectedStudents(new Set());
+      }
+    } catch (err) {
+      console.error('Failed to load students:', err);
+    }
+  }
+
   useEffect(() => {
     async function init() {
       const [cls, sec] = await Promise.all([api.classes.list(), api.sections.list()]);
@@ -94,38 +128,6 @@ export default function IDCardsPage() {
       loadStudents();
     }
   }, [classId, sectionId, academicYear]);
-
-  async function loadStudents() {
-    try {
-      const data = await api.students.list({ 
-        classId: Number(classId), 
-        sectionId: sectionId ? Number(sectionId) : null,
-        status: 'active',
-        academicYear
-      });
-      setStudents(data);
-      if (data.length > 0) {
-        setSelectedStudents(new Set([data[0].id]));
-        generateQRCodes(data);
-      } else {
-        setSelectedStudents(new Set());
-      }
-    } catch (err) {
-      console.error('Failed to load students:', err);
-    }
-  }
-
-  const generateQRCodes = async (studentsList: Student[]) => {
-    const codes: Record<number, string> = {};
-    for (const student of studentsList) {
-      try {
-        codes[student.id] = await generateStudentQR(student.admission_number);
-      } catch (e) {
-        console.error('QR Gen failed for', student.id, e);
-      }
-    }
-    setQrCodes(prev => ({ ...prev, ...codes }));
-  };
 
   const toggleSelectAll = () => {
     if (selectedStudents.size === students.length) {
@@ -292,7 +294,7 @@ export default function IDCardsPage() {
           <Button 
             variant="outline" 
             onClick={() => setShowDesigner(!showDesigner)}
-            className={`border-gray-300 dark:border-slate-600 ${showDesigner ? 'bg-blue-600 dark:bg-blue-600 text-white dark:text-white border-blue-600 dark:border-blue-600 hover:bg-blue-700' : 'hover:bg-gray-100 dark:hover:bg-slate-800'}`}
+            className={`border-gray-300 dark:border-slate-600 ${showDesigner ? 'bg-blue-600 text-white border-blue-600 hover:bg-blue-700' : 'text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-slate-800'}`}
           >
             <SlidersHorizontal size={18} className="mr-2" />
             Designer {showDesigner ? 'On' : 'Off'}

@@ -10,8 +10,11 @@ import { format } from 'date-fns';
 import {
   ArrowLeft, Edit, CreditCard, FileText, User, 
   MapPin, Phone, MessageCircle, Mail, Bus, Home,
-  Calendar, Info, IndianRupee
+  Calendar, Info, IndianRupee, X
 } from 'lucide-react';
+import ReceiptPreview from '@/components/receipt/ReceiptPreview';
+import ReceiptActions from '@/components/receipt/ReceiptActions';
+import { useAppStore } from '@/stores/useAppStore';
 
 export default function StudentDetailPage() {
   const { id } = useParams();
@@ -19,20 +22,29 @@ export default function StudentDetailPage() {
   
   const [student, setStudent] = useState<Student | null>(null);
   const [invoices, setInvoices] = useState<FeeInvoice[]>([]);
+  const [installments, setInstallments] = useState<any[]>([]);
   const [activeTab, setActiveTab] = useState<'overview' | 'fees'>('overview');
   const [isLoading, setIsLoading] = useState(true);
+
+  // Viewing state
+  const [viewingInvoice, setViewingInvoice] = useState<FeeInvoice | null>(null);
+  const [viewingItems, setViewingItems] = useState<any[]>([]);
+  const [isViewing, setIsViewing] = useState(false);
+  const { academicYear } = useAppStore();
 
   useEffect(() => {
     async function loadData() {
       setIsLoading(true);
       try {
         if (!id) return;
-        const [studentData, invoiceData] = await Promise.all([
+        const [studentData, invoiceData, installmentData] = await Promise.all([
           api.students.get(Number(id)),
-          api.invoices.list({ studentId: Number(id) })
+          api.invoices.list({ studentId: Number(id) }),
+          api.studentInstallments.list(Number(id), academicYear)
         ]);
         setStudent(studentData);
         setInvoices(invoiceData);
+        setInstallments(installmentData);
       } catch (err) {
         console.error(err);
       } finally {
@@ -45,9 +57,23 @@ export default function StudentDetailPage() {
   if (isLoading) return <div className="p-8 text-center">Loading student profile...</div>;
   if (!student) return <div className="p-8 text-center text-red-500">Student not found.</div>;
 
-  const totalBilled = invoices.reduce((sum, inv) => sum + inv.net_amount, 0);
-  const totalPaid = invoices.reduce((sum, inv) => sum + inv.paid_amount, 0);
-  const totalBalance = invoices.reduce((sum, inv) => sum + inv.balance_due, 0);
+  const totalBilled = installments.reduce((sum, inst) => sum + (Number(inst.amount) || 0), 0);
+  const totalPaid = installments.reduce((sum, inst) => sum + (Number(inst.paid_amount) || 0), 0);
+  const totalBalance = installments.reduce((sum, inst) => sum + (Number(inst.balance_due) || 0), 0);
+
+  async function handleViewReceipt(id: number) {
+    try {
+      const inv = await api.invoices.get(id);
+      const items = await api.invoices.items(id);
+      if (inv) {
+        setViewingInvoice(inv);
+        setViewingItems(items);
+        setIsViewing(true);
+      }
+    } catch (error) {
+      console.error(error);
+    }
+  }
 
   return (
     <div className="p-6 w-full animate-in fade-in duration-300">
@@ -285,7 +311,7 @@ export default function StudentDetailPage() {
                                 <MessageCircle size={16} />
                               </Button>
                             )}
-                            <Button variant="ghost" size="sm" onClick={() => {/* Open receipt modal */}} className="text-blue-600 h-8 px-2">View</Button>
+                            <Button variant="ghost" size="sm" onClick={() => handleViewReceipt(inv.id)} className="text-blue-600 h-8 px-2">View</Button>
                           </td>
                         </tr>
                       ))}
@@ -298,6 +324,39 @@ export default function StudentDetailPage() {
 
         </div>
       </div>
+
+      {/* Receipt View Modal */}
+      {isViewing && viewingInvoice && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm p-6">
+          <div className="bg-slate-200 dark:bg-slate-950 w-full max-w-6xl h-full flex flex-col rounded-xl overflow-hidden shadow-2xl relative">
+            <div className="p-4 flex justify-between items-center bg-white/50 dark:bg-slate-900/50 backdrop-blur-md border-b border-gray-200 dark:border-slate-800 shadow-sm z-10 shrink-0">
+              <h3 className="font-bold text-gray-900 dark:text-white">Receipt {viewingInvoice.receipt_number}</h3>
+              <div className="flex items-center gap-4">
+                <ReceiptActions invoiceId={viewingInvoice.id} student={viewingInvoice as any} />
+                <button 
+                  onClick={() => setIsViewing(false)}
+                  className="p-2 text-gray-500 hover:text-red-500 hover:bg-red-50 dark:hover:bg-red-900/20 rounded-full transition-colors"
+                >
+                  <X size={20} />
+                </button>
+              </div>
+            </div>
+            
+            <div className="flex-1 overflow-auto p-8 flex justify-center custom-scrollbar relative">
+              <ReceiptPreview 
+                student={viewingInvoice as any}
+                items={viewingItems}
+                paymentAmount={viewingInvoice.paid_amount}
+                paymentMode={viewingInvoice.payment_mode}
+                paymentReference={viewingInvoice.payment_reference || ''}
+                invoiceDate={viewingInvoice.invoice_date}
+                templateId={viewingInvoice.template_id || 'modern'}
+                generatedInvoiceId={viewingInvoice.id}
+              />
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

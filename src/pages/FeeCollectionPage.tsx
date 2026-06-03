@@ -12,7 +12,7 @@ import { TEMPLATES } from '@/templates/types';
 import { formatINR } from '@/lib/utils/currency';
 import { applyConcessionToItems } from '@/lib/utils/installments';
 import { generateUPIQR } from '@/lib/utils/qrCode';
-import { Check, CreditCard, FileText, ChevronRight, Calculator, Receipt } from 'lucide-react';
+import { Check, CreditCard, FileText, ChevronRight, Calculator, Receipt, RefreshCw } from 'lucide-react';
 // We'll assume ReceiptPreview and ReceiptActions will be built next
 import ReceiptPreview from '@/components/receipt/ReceiptPreview';
 import ReceiptActions from '@/components/receipt/ReceiptActions';
@@ -147,13 +147,38 @@ export default function FeeCollectionPage() {
       {/* Left Pane: Form */}
       <div className="w-full lg:w-[45%] xl:w-[40%] flex flex-col border-r border-gray-200 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-xl z-10 overflow-y-auto custom-scrollbar relative">
         
-        <div className="p-5 border-b border-gray-200 dark:border-slate-800 bg-white dark:bg-slate-900 sticky top-0 z-20">
+        <div className="p-5 border-b border-gray-200 dark:border-slate-800 bg-white dark:bg-slate-900 sticky top-0 z-20 flex justify-between items-center">
           <h2 className="text-xl font-bold text-gray-900 dark:text-white flex items-center gap-2">
             <Receipt size={22} className="text-blue-600" /> New Fee Receipt
           </h2>
+          {generatedInvoiceId && (
+            <Button 
+              size="sm"
+              onClick={() => {
+                setGeneratedInvoiceId(null);
+                setSelectedInsts([]);
+                if (store.student) loadFeeData(store.student.id);
+                store.reset();
+              }}
+              className="bg-gray-100 hover:bg-gray-200 text-gray-800 border border-gray-300 dark:bg-slate-800 dark:text-white dark:border-slate-700"
+            >
+              <RefreshCw size={14} className="mr-2" /> New Receipt
+            </Button>
+          )}
         </div>
 
-        <div className="p-5 space-y-6">
+        {generatedInvoiceId ? (
+          <div className="p-10 flex flex-col items-center justify-center text-center space-y-4 h-full">
+            <div className="w-20 h-20 bg-green-100 text-green-600 rounded-full flex items-center justify-center mb-2">
+              <Check size={40} />
+            </div>
+            <h3 className="text-2xl font-bold text-gray-900 dark:text-white">Receipt Generated!</h3>
+            <p className="text-gray-500 dark:text-slate-400 max-w-sm">
+              The fee receipt has been successfully created and saved to the database. You can now print, download as PDF, or send it via WhatsApp using the actions in the right panel.
+            </p>
+          </div>
+        ) : (
+          <div className="p-5 space-y-6">
           {/* 1. Student Selection */}
           <section>
             <label className="block text-sm font-semibold text-gray-700 dark:text-gray-300 mb-2">1. Select Student</label>
@@ -305,6 +330,7 @@ export default function FeeCollectionPage() {
             </>
           )}
         </div>
+        )}
       </div>
 
       {/* Right Pane: Live Preview & Actions */}
